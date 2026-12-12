@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/preact';
+import { cleanup, configure } from '@testing-library/preact';
 import { afterEach, beforeEach, vi } from 'vitest';
+
+// Reports load their engine on demand, which can take over the default 1 s when every test file runs at once.
+configure({ asyncUtilTimeout: 5_000 });
 
 // jsdom does not implement scrolling; the router calls it on navigation.
 window.scrollTo = () => {};

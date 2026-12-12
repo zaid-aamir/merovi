@@ -34,7 +34,8 @@ function expectSafeOutsideLinks() {
   const outside = screen.getAllByRole('link').filter((a) => /^https?:/.test(a.getAttribute('href') ?? ''));
   expect(outside.length).toBeGreaterThan(0);
   for (const link of outside) {
-    expect(link.getAttribute('href')).toMatch(/^https:\/\/github\.com\//);
+    // GitHub, or the one page that explains the visit counter (linked from Privacy).
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/(github\.com\/|www\.cloudflare\.com\/web-analytics\/$)/);
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   }
 }
