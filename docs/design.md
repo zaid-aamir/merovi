@@ -63,7 +63,7 @@ ring never touches the text.
 
 Space Grotesk for headings and figures, Inter for everything else. Both are served from our own site
 (`@fontsource-variable/*`, bundled by Vite): no request ever goes to Google, which keeps the privacy page true and the
-Content-Security-Policy at `'self'`. Sentence case everywhere. No all-caps labels. No monospace for labels.
+Content-Security-Policy for fonts and styles at `'self'`. Sentence case everywhere. No all-caps labels. No monospace for labels.
 
 | Role | Face | Size | Line | Tracking |
 |---|---|---|---|---|

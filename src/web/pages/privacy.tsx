@@ -30,8 +30,8 @@ export function PrivacyPage() {
       title="Privacy"
       lead={
         <>
-          Merovi has no accounts, no ads, no analytics and no cookies. It only looks at public GitHub data about the
-          repo you ask for, and stores nothing about you.
+          Merovi has no accounts, no ads and no cookies. It only looks at public GitHub data about the repo you ask
+          for. Visits are counted without collecting personal data.
         </>
       }
       sections={SECTIONS}
@@ -91,9 +91,21 @@ export function PrivacyPage() {
       <h2 id="visitors">About you, the visitor</h2>
       <ul class="article__checks">
         <Check>No accounts or logins.</Check>
-        <Check>No ads, no analytics, no tracking scripts, and no cookies.</Check>
-        <Check>No third-party fonts or scripts: the site loads only its own files.</Check>
+        <Check>No ads.</Check>
+        <Check>No cookies.</Check>
+        <Check>
+          No third-party fonts, and only one outside script: Cloudflare&apos;s visit counter, described below.
+        </Check>
       </ul>
+      <p>
+        Merovi counts visits with{' '}
+        <a href="https://www.cloudflare.com/web-analytics/" rel="noopener noreferrer">
+          Cloudflare Web Analytics
+        </a>
+        . It uses no cookies and doesn&apos;t collect personal data: it records which pages are opened (including which
+        repo&apos;s report), roughly where from (country, the site that linked here), the type of device and browser, and
+        how fast the page loaded, so we can see whether Merovi is useful.
+      </p>
       <p>
         The site runs on Cloudflare, which handles each request (including your IP address) to deliver the page and
         protect against abuse. Merovi may use your IP address briefly to limit how many scans one visitor can start at

@@ -130,8 +130,10 @@ describe('PrivacyPage', () => {
     expect(text).toContain('What Merovi fetches from GitHub');
     expect(text).toContain('up to 3 days');
     expect(text).toContain('No accounts or logins');
-    expect(text).toMatch(/no ads, no analytics/i);
+    expect(text).toMatch(/no ads/i);
     expect(text).toMatch(/no cookies/i);
+    expect(text).not.toMatch(/no analytics|no tracking/i);
+    expect(text).toContain("Merovi counts visits with Cloudflare Web Analytics. It uses no cookies and doesn't collect personal data");
     expect(text).toContain('Human email addresses are never shown');
     await expectNoAxeViolations(container);
   });
@@ -147,9 +149,10 @@ describe('PrivacyPage', () => {
     const promises = Array.from(container.querySelectorAll('.article__check'));
     const words = promises.map((li) => li.textContent ?? '');
     expect(words).toContain('No accounts or logins.');
-    expect(words).toContain('No ads, no analytics, no tracking scripts, and no cookies.');
-    // Still true: the fonts are served from Merovi's own site.
-    expect(words).toContain('No third-party fonts or scripts: the site loads only its own files.');
+    expect(words).toContain('No ads.');
+    expect(words).toContain('No cookies.');
+    // The fonts are served from Merovi's own site; the visit counter is the only outside script.
+    expect(words).toContain("No third-party fonts, and only one outside script: Cloudflare's visit counter, described below.");
     for (const li of promises) {
       expect(li.tagName).toBe('LI');
       expect(li.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -170,6 +173,7 @@ describe('PrivacyPage', () => {
     render(<PrivacyPage />);
     expectSafeOutsideLinks();
     expect(screen.getByRole('link', { name: "Merovi's GitHub page" })).toHaveAttribute('href', SOURCE_REPO_URL);
+    expect(screen.getByRole('link', { name: 'Cloudflare Web Analytics' })).toHaveAttribute('href', 'https://www.cloudflare.com/web-analytics/');
     expect(screen.getByRole('link', { name: 'how Merovi works' })).toHaveAttribute('href', '/about');
   });
 });

@@ -25,7 +25,8 @@ The owner (Zaid) is new to web development. When you report back:
   The old Worker (`byline.*.workers.dev`) is retired; don't add Worker-only config back.
 - **TypeScript** everywhere. Frontend: **Vite + Preact**. Tests: **Vitest**. Package manager: **npm**.
 - Fonts (Inter, Space Grotesk) are served from our own site via `@fontsource-variable/*`: never load anything from
-  another origin (the privacy page promises it and the CSP is `'self'`).
+  another origin (the privacy page promises it and the CSP is `'self'`). One exception: the visit counter (see
+  Working rules).
 - **Cloudflare KV** for caching reports.
 - **GitHub GraphQL API** with a read-only token stored as the Pages secret `GITHUB_TOKEN`
   (local dev: `.dev.vars`, which is gitignored). The owner creates and sets the token himself.
@@ -188,6 +189,6 @@ docs/            idea, plan, owner setup guide, design.md (the look: read before
 - Search: home, about and privacy are indexable (title, description, canonical, Open Graph, JSON-LD in
   `src/web/index.html`; `robots.txt`, `sitemap.xml` in `src/web/public/`). Report and not-found pages get
   `<meta name="robots" content="noindex">` (`updateSearchTags` in `src/web/app.tsx`).
-- Don't add ads, analytics, accounts/login, or private-repo support yet (see "Not Doing" in `docs/idea.md`).
+- Don't add ads, more analytics (page views only: no custom events), accounts/login, or private-repo support yet (see "Not Doing" in `docs/idea.md`).
 - Anything only the owner can do (accounts, token, `wrangler login`, domain, AdSense) goes in
   `docs/OWNER-SETUP.md` as numbered, plain-language steps — don't block on it.
