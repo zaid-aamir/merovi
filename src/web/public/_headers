@@ -1,11 +1,12 @@
 # Cloudflare Pages static file headers. Applies only to responses served without a Pages Function;
 # src/worker/headers.ts sets the same /* headers on what the Functions return (a test keeps them in sync).
+# The one outside script allowed is Cloudflare's Web Analytics beacon, which Cloudflare injects on deploy.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
 # Hashed build output never changes.
 /_app/*
