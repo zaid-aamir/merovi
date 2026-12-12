@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import worker, { type Env } from '../../src/worker/index';
-import { SITE_SECURITY_HEADERS } from '../../src/worker/headers';
+import { API_SECURITY_HEADERS, SITE_SECURITY_HEADERS } from '../../src/worker/headers';
 import { SCAN_CACHE, scanCacheKey } from '../../src/worker/env';
 import { SCAN_SCHEMA_VERSION, type ApiError } from '../../src/engine/types';
 
@@ -17,6 +17,16 @@ function fakeAssets() {
     },
   };
   return { assets, seen };
+}
+
+/** A CSP string as directive -> list of sources. */
+function parseCsp(csp: string | undefined): Record<string, string[]> {
+  return Object.fromEntries(
+    (csp ?? '').split(';').map((part) => {
+      const [name = '', ...sources] = part.trim().split(/\s+/);
+      return [name, sources];
+    }),
+  );
 }
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext;
@@ -92,6 +102,22 @@ describe('worker headers and cache contract', () => {
     for (const [k, v] of Object.entries(SITE_SECURITY_HEADERS)) {
       expect(text).toContain(`  ${k}: ${v}\n`);
     }
+  });
+
+  it('lets pages run only our own scripts and the Cloudflare Web Analytics beacon', () => {
+    const fromFile = /^ {2}Content-Security-Policy: (.+)$/m.exec(readFileSync('src/web/public/_headers', 'utf8'))?.[1];
+    for (const csp of [fromFile, SITE_SECURITY_HEADERS['Content-Security-Policy']].map(parseCsp)) {
+      expect(csp['script-src']).toEqual(["'self'", 'https://static.cloudflareinsights.com/beacon.min.js']);
+      expect(csp['connect-src']).toEqual(["'self'"]);
+      expect(csp['default-src']).toEqual(["'self'"]);
+    }
+  });
+
+  it('keeps the API and badge policy closed: nothing may load or run', async () => {
+    const closed = "default-src 'none'; frame-ancestors 'none'";
+    expect(API_SECURITY_HEADERS['Content-Security-Policy']).toBe(closed);
+    expect((await send('/api/scan?repo=a/b')).headers.get('content-security-policy')).toBe(closed);
+    expect((await send('/badge/a/b')).headers.get('content-security-policy')).toBe(closed);
   });
 
   it('uses one cache key per repo (lowercase, versioned), with a TTL and a size limit', () => {
