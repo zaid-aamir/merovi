@@ -349,6 +349,27 @@ The database `merovi-records` already exists and its id is in `wrangler.jsonc`, 
 To download everything for training: `npx tsx scripts/records-export.ts` (writes
 `.cache/records/records.jsonl` and `.cache/records/feedback.jsonl`, one repo + HEAD once).
 
+## Visitor analytics
+
+Merovi counts visits with Cloudflare Web Analytics: free, no cookies, no personal data. Cloudflare adds its
+small script to the pages by itself; there is no code or token to paste.
+
+1. Switch it on (one time): open https://dash.cloudflare.com, then **Workers & Pages** → **merovi** →
+   **Metrics** → **Web Analytics** → **Enable**.
+2. Deploy, because the script is only added on deploys made after enabling:
+
+   ```
+   npm run deploy
+   ```
+
+3. Check it: open https://merovi.pages.dev, right-click the page and choose **View page source**. Near the end
+   there should be a script from `static.cloudflareinsights.com`. Then press `F12`, open **Console** and reload
+   the page: there should be no red "Content Security Policy" errors.
+   If an error mentions `cloudflareinsights.com/cdn-cgi/rum` and `connect-src`, the script loads but its counts
+   are blocked, so the numbers stay at zero. Tell Claude: the site's security policy needs that address added.
+4. Read the numbers: the same **Metrics** page → **View Web Analytics** shows visits, top pages, referrers
+   (sites that linked to you) and countries. Report pages show up as `/owner/repo` paths.
+
 ## Troubleshooting
 
 **"This Merovi server isn't set up yet: it has no working GitHub token."**
