@@ -9,8 +9,9 @@ import { countDeclared, percentFloor } from './counting';
 import { standardWindow } from './depth';
 import { detectConfigFiles } from './config-files';
 import { clip, detectCommit, detectPrAuthor, detectPrDescription, redactEmails, type Hit } from './detectors';
-import { commitUrl, prCommitUrl, prUrl, repoUrl } from './github-urls';
+import { commitUrl, fileUrl, prCommitUrl, prUrl, repoUrl } from './github-urls';
 import { buildNotes, buildPatterns, buildQuestions, buildSeries } from './insights';
+import { aiNotesBySha } from './ai-notes';
 import { classifyMerge, type MergeStyle } from './merge-style';
 import { estimate, MODEL } from './estimate';
 import { scoreCommits, whereToLook } from './leads';
@@ -117,12 +118,23 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
     }
   }
 
+  const notes = aiNotesBySha(scan);
+  /** What the commit's Git AI note says: the AI tools that wrote lines of it. */
+  const noteHits = (sha: string): Hit[] =>
+    (notes.get(sha)?.uses ?? []).map((n) => ({
+      tier: 'A',
+      tool: n.tool,
+      kind: 'ai-note',
+      snippet: `${String(n.lines)} ${n.lines === 1 ? 'line' : 'lines'} written by ${n.tool}${n.model === undefined ? '' : ` (${n.model})`}`,
+      ...(n.model === undefined ? {} : { model: n.model }),
+    }));
+
   const hitCache = new Map<string, Hit[]>();
   const commitHits = (c: CommitNode): Hit[] => {
     const key = `${c.sha}\u0000${c.message}`;
     let hits = hitCache.get(key);
     if (!hits) {
-      hits = detectCommit(c);
+      hits = [...detectCommit(c), ...noteHits(c.sha)];
       hitCache.set(key, hits);
     }
     return hits;
@@ -169,18 +181,20 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
   for (const c of sampled.values()) {
     const hits = commitHits(c);
     if (hits.some(isProof)) shaHasProof.add(c.sha);
-    add(
-      hits,
-      {
-        source: 'commit',
-        subject: { type: 'commit', sha: c.sha, title: commitTitle(c.message) },
-        url: commitUrl(ref, c.sha),
-        date: c.committedDate,
-        loc: c.sha,
-      },
-      { commit: c.sha, pr: prOfCommit.get(c.sha) ?? null },
-      false,
-    );
+    const where = {
+      source: 'commit' as const,
+      subject: { type: 'commit' as const, sha: c.sha, title: commitTitle(c.message) },
+      url: commitUrl(ref, c.sha),
+      date: c.committedDate,
+      loc: c.sha,
+    };
+    const counts: EvidenceCounts = { commit: c.sha, pr: prOfCommit.get(c.sha) ?? null };
+    add(hits.filter((h) => h.kind !== 'ai-note'), where, counts, false);
+    // GitHub's commit page does not show git notes: link to the note itself.
+    const note = notes.get(c.sha);
+    if (note && repo.aiNotesRef) {
+      add(hits.filter((h) => h.kind === 'ai-note'), { ...where, url: fileUrl(ref, repo.aiNotesRef.sha, note.path) }, counts, false);
+    }
   }
 
   // 2. Merge commits outside the sample (on the default branch, so never SquashTrace).

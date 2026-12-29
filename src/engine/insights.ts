@@ -503,7 +503,7 @@ export function buildNotes(scan: ScanData, coverage: PrCoverage): Note[] {
     notes.push({
       id: 'note-ai-notes',
       kind: 'repo',
-      text: 'This repository has Git AI notes (refs/notes/ai).',
+      text: 'This repository has Git AI notes (refs/notes/ai): the Git AI tool records which lines an AI wrote.' + (scan.aiNotes ? ' Those of the newest 100 commits were read.' : ''),
     });
   }
   return notes;

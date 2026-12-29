@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { buildSchema, parse, validate, type GraphQLSchema } from 'graphql';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { QUERIES } from '../../src/worker/scan';
+import { noteSizesQuery, noteTextsQuery, QUERIES } from '../../src/worker/scan';
 
 let schema: GraphQLSchema;
 
@@ -19,7 +19,8 @@ beforeAll(() => {
 });
 
 describe('GitHub GraphQL queries', () => {
-  for (const [name, query] of Object.entries(QUERIES)) {
+  const all = { ...QUERIES, noteSizes: noteSizesQuery(100), noteTexts: noteTextsQuery(100) };
+  for (const [name, query] of Object.entries(all)) {
     it(`${name} is valid against GitHub's public schema`, () => {
       const errors = validate(schema, parse(query)).map((e) => e.message);
       expect(errors).toEqual([]);
