@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countDeclared, isGitHubUrl, percentFloor, REPORT_SCHEMA_VERSION } from '../../src/engine';
+import { confirmedUse, countDeclared, isGitHubUrl, percentFloor, REPORT_SCHEMA_VERSION } from '../../src/engine';
 import { sampleReport } from './helpers';
 
 /** Keeps the hand-made web fixture honest, since its type is asserted, not inferred. */
@@ -39,6 +39,11 @@ describe('test/fixtures/web/report-sample.json', () => {
       });
       expect(percentFloor(h.declared, h.sampleSize)).toBe(h.percentFloor);
     }
+  });
+
+  it('has the confirmed headline its evidence gives', () => {
+    expect(r.estimate.basis).toBe('confirmed');
+    expect(r.estimate.confirmed).toEqual(confirmedUse(r.evidence, r.headline));
   });
 
   it('bases every question on something in the report', () => {

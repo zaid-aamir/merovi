@@ -196,11 +196,11 @@ describe('ReportPage: share and badge', () => {
     expect(badge.selectionEnd).toBe(BADGE_MARKDOWN.length);
   });
 
-  it('says what the badge really shows: the AI likelihood, or "view report"', async () => {
+  it('says what the badge really shows: confirmed, the AI likelihood, or "view report"', async () => {
     renderReady();
     await reportReady();
     const panel = openBadgePanel();
-    expect(panel).toHaveTextContent('The badge shows the AI likelihood (for example "AI likelihood 72%")');
+    expect(panel).toHaveTextContent('The badge says "AI used (confirmed)" when an AI signature or declaration was found, otherwise the AI likelihood (for example "AI likelihood 42%")');
     expect(panel).toHaveTextContent('or "view report" when the repo is too big to work out on the server');
     expect(panel).toHaveTextContent('It always links to this report.');
     expect(panel).not.toHaveTextContent('never shows a number');
@@ -541,7 +541,7 @@ describe('ReportPage: evidence tab', () => {
     expect(evidenceSection()).not.toContainElement(files);
     expect(files).toHaveTextContent('CLAUDE.md');
     expect(files).toHaveTextContent('.github/copilot-instructions.md');
-    expect(files).toHaveTextContent('they raise the AI likelihood a little');
+    expect(files).toHaveTextContent("They don't confirm that AI was used, so without an AI signature they raise the AI likelihood a little");
     const links = within(files).getAllByRole('link');
     expect(links).toHaveLength(2);
     for (const l of links) expect(l.getAttribute('href')).toMatch(/^https:\/\/github\.com\/example-org\/widget\/blob\//);

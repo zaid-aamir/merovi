@@ -18,9 +18,9 @@ export function partReadsPrs(depth: ScanDepth, part: number): boolean {
 
 /**
  * The standard scan's part of a (possibly deeper) scan: the newest SCAN_CAPS commits and merged
- * PRs, exactly what part 0 read. The AI estimate scores only this window at every depth, so a
- * deeper scan never changes the estimate (the model was trained on standard scans); older history
- * feeds the proof lists. Parts are appended oldest-last by mergePart, so the window is a prefix.
+ * PRs, exactly what part 0 read. The patterns likelihood scores only this window at every depth, so a
+ * deeper scan never changes it (the model was trained on standard scans); older history feeds the proof
+ * lists, and one signature there confirms AI use like any other. Parts are appended oldest-last by mergePart, so the window is a prefix.
  */
 export function standardWindow(scan: ScanData): ScanData {
   const base = scan.depth?.base;

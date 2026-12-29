@@ -53,6 +53,12 @@ describe('AboutPage', () => {
     expect(text).toContain('It is a chance, not a share of the code');
     expect(text).toContain('(under 30 commits), one line says so');
     expect(text).toContain('whatever scan depth you choose');
+    // The rule: one signature confirms; none is "no evidence"; whether and how much stay apart.
+    expect(text).toContain('One is enough.');
+    expect(text).toContain('99% is about whether AI was used, not how much.');
+    expect(text).toContain('No signature means no evidence, and nothing more');
+    expect(text).toContain('built with heavy AI help');
+    expect(text).not.toMatch(/substantial|AI-built|human-built/i);
     for (const label of [/likely ai-built/i, /partly ai-built/i, /no clear signs of ai/i]) expect(text).not.toMatch(label);
     expect(text).toContain('server function on Cloudflare Pages');
     expect(text).toContain('Tier A');
@@ -160,10 +166,10 @@ describe('PrivacyPage', () => {
     }
   });
 
-  it('describes the badge as it is: the likelihood worked out by Merovi, no personal data', () => {
+  it('describes the badge as it is: the result worked out by Merovi, no personal data', () => {
     const { container } = render(<PrivacyPage />);
     const text = container.textContent ?? '';
-    expect(text).toContain(`the report's AI likelihood (for example "AI likelihood 72%")`);
+    expect(text).toContain(`"AI used (confirmed)" when Merovi found an AI signature or declaration, otherwise the report's AI likelihood (for example "AI likelihood 42%")`);
     expect(text).toContain("We keep a small anonymous summary of each public repo scanned, and any feedback you give, to improve accuracy. We don't store anything about you.");
     expect(text).toContain('up to 24 hours');
     expect(text).toContain('The badge contains no personal data.');

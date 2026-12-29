@@ -70,10 +70,10 @@ export function harness(opts: { fetch?: typeof fetch; token?: string | null; env
 }
 
 /** A minimal Report stub for badge tests (only the commits headline matters). */
-export function reportWith(declared: number, sampleSize: number, percent = 80): Report {
+export function reportWith(declared: number, sampleSize: number, percent = 80, basis: Report['estimate']['basis'] = 'patterns'): Report {
   const percentFloor = sampleSize === 0 ? null : Math.floor((100 * declared) / sampleSize);
   return {
-    estimate: { percent, chance: percent / 100 },
+    estimate: { percent, chance: percent / 100, basis },
     headline: {
       commits: {
         declared,

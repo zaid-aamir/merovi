@@ -35,7 +35,7 @@ describe('AI disclosures (tier B, how much is not said)', () => {
     expect(kinds('- [x] I have followed the AI contribution policy, including any code generated with AI assistance.')).toEqual([]);
   });
 
-  it('disclosures count as declared AI use but not toward the 30% rule', () => {
+  it('disclosures count as declared AI use but not toward the 30% training label', () => {
     // 5 of 10 PRs carry AI evidence: all 5 are disclosures, and only 1 also has a full declaration.
     const item = (n: number, kind: string) => ({ tier: 'B', kind, counts: { commit: null, pr: `pr:${String(n)}` } });
     const evidence = [1, 2, 3, 4, 5].map((n) => item(n, 'disclosure')).concat([item(1, 'declaration')]);

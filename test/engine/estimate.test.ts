@@ -3,8 +3,9 @@ import { analyze } from '../../src/engine/analyze';
 import {
   agentBranchShare,
   commitLines,
-  DECLARED_CHANCE,
+  CONFIRMED_CHANCE,
   estimate,
+  estimateFromParts,
   EVIDENCE_WEIGHTS,
   LOW_PROOF,
   extractFeatures,
@@ -178,35 +179,38 @@ describe('estimate', () => {
     expect([...sizes].sort((x, y) => y - x)).toEqual(sizes);
   });
 
-  it('declared AI use of 30% or more settles it: near-certain', () => {
-    const commits = Array.from({ length: 10 }, (_, i) =>
-      commit(i, i < 3 ? `Add part ${String(i)}\n\nCo-Authored-By: Claude <noreply@anthropic.com>` : `Tweak ${String(i)}`, 60 * 26),
-    );
-    const e = run(scanWith(commits));
-    expect(e.basis).toBe('declared');
-    expect(e.chance).toBe(DECLARED_CHANCE);
+  it('one signed commit settles it, whatever the patterns say and however little is declared', () => {
+    const plain = Array.from({ length: 30 }, (_, i) => commit(i, `Tweak ${String(i)}`, 60 * 26));
+    expect(run(scanWith(plain)).percent).toBeLessThan(50);
+    const signed = plain.map((c, i) => (i === 0 ? { ...c, message: `${c.message}\n\nCo-Authored-By: Claude <noreply@anthropic.com>` } : c));
+    const e = run(scanWith(signed));
+    expect(e.basis).toBe('confirmed');
+    expect(e.chance).toBe(CONFIRMED_CHANCE);
     expect(e.percent).toBe(99);
-    expect(e.reasons[0]).toMatchObject({ id: 'declared', direction: 'up' });
-    expect(e.reasons[0]?.text).toBe("30% of commits carry an AI tool's signature or a declaration");
+    expect(e.reasons).toEqual([{ id: 'confirmed', text: 'AI use confirmed: we found a Claude signature on 1 commit.', direction: 'up', effect: 100 }]);
+    // The signals are still measured, for the scan record.
+    expect(e.signals.quickSuccession).toBe(0);
   });
 
-  it('a little declared use and a config file raise the chance by set amounts', () => {
+  it('training dumps carry shares only: any declared share above 0 is confirmed', () => {
+    const f = extractFeatures(scanWith([commit(0, 'Start')]));
+    const proof = { commitsShare: 0, prsShare: 0.005, configFiles: [], unverified: 0, branchShare: 0, branchCount: 0 };
+    expect(estimateFromParts(f, proof, testModel())).toMatchObject({ percent: 99, basis: 'confirmed', confirmed: null });
+    expect(estimateFromParts(f, { ...proof, prsShare: 0 }, testModel()).basis).toBe('patterns');
+  });
+
+  it('a config file raises the chance by a small set amount and confirms nothing', () => {
     const plain = Array.from({ length: 30 }, (_, i) => commit(i, `Tweak ${String(i)}`, 60 * 26));
     const base = run(scanWith(plain));
-
-    const signed = plain.map((c, i) => (i === 0 ? { ...c, message: `${c.message}\n\nCo-Authored-By: Claude <noreply@anthropic.com>` } : c));
-    const withConfig = scanWith(signed);
+    const withConfig = scanWith(plain);
     withConfig.rootFiles = [{ name: 'CLAUDE.md', type: 'blob' }];
     const e = run(withConfig);
-
     const logit = (p: number) => Math.log(p / (1 - p));
-    const added = EVIDENCE_WEIGHTS.declaredAny + EVIDENCE_WEIGHTS.declaredPerShare * (1 / 30) + EVIDENCE_WEIGHTS.configFiles;
-    expect(logit(e.chance) - logit(base.chance)).toBeCloseTo(added, 6);
-    // A config file is a small push: it shows AI tools are allowed, not how much they are used.
+    expect(e.basis).toBe('patterns');
+    expect(logit(e.chance) - logit(base.chance)).toBeCloseTo(EVIDENCE_WEIGHTS.configFiles, 6);
+    // Small: it shows AI tools are allowed, not that they were used.
     expect(EVIDENCE_WEIGHTS.configFiles).toBeLessThanOrEqual(0.25);
-    expect(e.reasons.find((r) => r.id === 'config-files')?.text ?? 'CLAUDE.md in the repo (AI tool instructions)').toBe(
-      'CLAUDE.md in the repo (AI tool instructions)',
-    );
+    expect(e.reasons.find((r) => r.id === 'config-files')?.text).toBe('CLAUDE.md in the repo (AI tool instructions)');
   });
 
   it('scales agent branches with their share of pull requests, and ignores a stray one', () => {
@@ -235,22 +239,22 @@ describe('estimate', () => {
     expect(logit(all.chance) - logit(base.chance)).toBeCloseTo(EVIDENCE_WEIGHTS.agentBranchesMax, 6);
   });
 
-  it('caps a patterns-only likelihood at 69% when almost nothing is on the record', () => {
+  it('caps the likelihood at 69% when nothing is confirmed', () => {
     const fast = Array.from({ length: 30 }, (_, i) => commit(i, `Add part ${String(i)}\n\n- one\n- two`));
     const capped = run(scanWith(fast), { ...testModel(), lowProofCap: true });
     expect(capped.chance).toBe(LOW_PROOF.chance);
     expect(capped.percent).toBe(69);
     const last = capped.reasons[capped.reasons.length - 1];
-    expect(last).toMatchObject({ id: 'low-proof', direction: 'down', text: 'Little AI use on the record: under 5% of commits and pull requests carry AI signatures' });
+    expect(last).toMatchObject({ id: 'low-proof', direction: 'down', text: 'No AI signature found, so patterns alone stop at 69%' });
     expect(capped.reasons.length).toBeLessThanOrEqual(5);
 
     // The same repo without the cap reads higher.
     expect(run(scanWith(fast)).percent).toBeGreaterThan(69);
 
-    // With 10% declared, the cap does not apply.
-    const signed = fast.map((c, i) => (i < 3 ? { ...c, message: `${c.message}\n\nCo-Authored-By: Claude <noreply@anthropic.com>` } : c));
+    // One signed commit confirms AI use: no patterns number, so no cap.
+    const signed = fast.map((c, i) => (i < 1 ? { ...c, message: `${c.message}\n\nCo-Authored-By: Claude <noreply@anthropic.com>` } : c));
     const declared = run(scanWith(signed), { ...testModel(), lowProofCap: true });
-    expect(declared.percent).toBeGreaterThan(69);
+    expect(declared.percent).toBe(99);
     expect(declared.reasons.map((r) => r.id)).not.toContain('low-proof');
   });
 

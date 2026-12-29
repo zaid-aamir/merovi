@@ -15,31 +15,20 @@
   "estimate": {
     "chance": 0.99,
     "percent": 99,
-    "basis": "declared",
+    "basis": "confirmed",
+    "confirmed": {
+      "commits": 3,
+      "prs": 2,
+      "tools": ["Claude", "Codex", "Cursor", "Devin"],
+      "headline": "AI use confirmed: AI signatures on 3 commits and 2 pull requests (Claude, Codex, Cursor, Devin).",
+      "howMuch": "3 of 6 commits and 2 of 3 merged pull requests have an AI signature."
+    },
     "reasons": [
       {
-        "id": "declared",
-        "text": "66% of merged pull requests carry an AI tool's signature or a declaration",
+        "id": "confirmed",
+        "text": "AI use confirmed: AI signatures on 3 commits and 2 pull requests (Claude, Codex, Cursor, Devin).",
         "direction": "up",
         "effect": 100
-      },
-      {
-        "id": "config-files",
-        "text": "CLAUDE.md and .github/copilot-instructions.md in the repo (AI tool instructions)",
-        "direction": "up",
-        "effect": 1
-      },
-      {
-        "id": "bulletBodies",
-        "text": "Commit messages read like an AI agent's: 50% have bullet-point bodies",
-        "direction": "up",
-        "effect": 0.8
-      },
-      {
-        "id": "hourSpread",
-        "text": "Authors keep to regular hours",
-        "direction": "down",
-        "effect": -0.4
       }
     ],
     "thin": null,
