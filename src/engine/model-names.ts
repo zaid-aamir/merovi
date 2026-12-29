@@ -5,6 +5,7 @@
  *
  * Real examples these forms come from:
  *  - https://github.com/jpe-ansible/ansible-collection-platform/commit/629f0022d9ee49fb82af5496bebad824d756dabf  "Claude:claude-opus-5-6"
+ *  - https://github.com/torvalds/linux/commit/7d05700d2b8e1dfd1f8f89269bc399011c4d3bf7  "Gemini:gemini-4-neon"
  *  - https://github.com/daltoniam/switchboard/commit/7187ec5d4302a92af998e44506c581c6273967e9  "GPT-6.2 Sol", "Crush:gpt-6.2-sol"
  *  - https://github.com/tusharneje-07/archboard/commit/1e743bbc4556a095755be6018e67d76cc2c595e0  "gemini-cli gemini-2.0-flash"
  *  - https://github.com/eclipse-oniro-mirrors/communication_dsoftbus/commit/af9188a329e869738a0339541cddaa008b5f7fa3  "opencode (glm-5.3)"
@@ -36,11 +37,11 @@ const RULES: readonly Rule[] = [
   // Older order: "Claude 3.7 Sonnet", "claude-3-5-sonnet-20241022".
   [new RegExp(`${START}claude${S}${VERSION}${S}${CLAUDE_FAMILY}(?![A-Za-z])`, 'i'), (m) => `Claude ${cap(m[3] ?? '')} ${ver(m[1], m[2])}`],
   [
-    new RegExp(`${START}gpt[ \\t_-]?(\\d{1,2}(?:\\.\\d{1,2})?o?)(?![0-9])((?:${S}(?:codex|mini|nano|pro|max|turbo|spark|sol)(?![A-Za-z]))*)`, 'i'),
+    new RegExp(`${START}gpt[ \\t_-]?(\\d{1,2}(?:\\.\\d{1,2})?o?)(?![0-9])((?:${S}(?:codex|mini|nano|pro|max|turbo|spark|sol|astra)(?![A-Za-z]))*)`, 'i'),
     (m) => `GPT-${(m[1] ?? '').toLowerCase()}${words(m[2])}`,
   ],
   [
-    new RegExp(`${START}gemini${S}(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9])((?:${S}(?:pro|flash|ultra|lite)(?![A-Za-z]))*)`, 'i'),
+    new RegExp(`${START}gemini${S}(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9])((?:${S}(?:pro|flash|ultra|lite|neon|hydrogen)(?![A-Za-z]))*)`, 'i'),
     (m) => `Gemini ${m[1] ?? ''}${words(m[2])}`,
   ],
   [new RegExp(`${START}grok${S}(code${S}fast${S})?(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9])`, 'i'), (m) => `Grok ${m[1] ? 'Code Fast ' : ''}${m[2] ?? ''}`],

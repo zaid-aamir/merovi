@@ -39,7 +39,8 @@ describe('the model on a hit', () => {
     // https://github.com/daltoniam/switchboard/commit/97a39dbfe1fcac5cbb5744c08765b00a81ce7de9 (an id as the name)
     ['Co-Authored-By: claude-opus-5-5 <noreply@anthropic.com>', 'Claude', 'Claude Opus 5.5'],
     ['Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>', 'Claude', 'Claude Opus 4.5'],
-    ['Co-authored-by: Codex (gpt-5.2-codex) <noreply@openai.com>', 'Codex', undefined],
+    // https://github.com/loveholidays/git-slack-bot/commit/43abb6c19ae09e1c5a0a7b1189083b9225fa902c ("Codex (GPT-5)")
+    ['Co-authored-by: Codex (gpt-5.2-codex) <noreply@openai.com>', 'Codex', 'GPT-5.2 Codex'],
   ])('%s', (line, tool, model) => {
     const hit = commit(`fix\n\n${line}`).find((h) => h.tool === tool);
     expect(hit?.model).toBe(model);
