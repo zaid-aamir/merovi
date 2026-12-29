@@ -860,6 +860,8 @@ export interface Evidence {
   squashTrace: boolean;
   /** ISO date of the commit (committedDate) or PR (mergedAt); for a config file the date it was first added (null if unknown). */
   date: string | null;
+  /** The AI model the signature names, normalised for display ("Claude Opus 4.5"). Absent when none is named. */
+  model?: string;
 }
 
 export interface ToolCount {

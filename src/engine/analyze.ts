@@ -156,6 +156,7 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
         counts: tierC ? { commit: null, pr: null } : counts,
         squashTrace: tierC ? false : squashTrace,
         date: where.date,
+        ...(h.model === undefined ? {} : { model: h.model }),
       };
       (tierC ? unverified : proof).push(item);
     }

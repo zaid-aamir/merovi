@@ -26,6 +26,7 @@
  */
 import type { Actor, CommitNode, EvidenceKind, GitActor, PullRequestNode, Tier } from './types';
 import { DECLARED_TOOL } from './types';
+import { modelIn } from './model-names';
 
 /* ------------------------------------------------------------------------------------------
  * Python-semantics building blocks (all patterns use the `u` flag)
@@ -206,6 +207,8 @@ export interface Hit {
   tool: string;
   kind: EvidenceKind;
   snippet: string;
+  /** The AI model the signature names ("Claude Opus 4.5"); absent when none is named. */
+  model?: string;
 }
 
 /** Python `<!--.*?-->` (re.S) removal, without regex backtracking on unclosed comments. */
@@ -279,12 +282,33 @@ function textSnippet(text: string, m: RegExpExecArray): string {
   return before + clip(redactEmails(line, true), 100);
 }
 
+/** `{ model }` when one is named, else nothing (so a hit without a model has no `model` key). */
+const named = (model: string | undefined): Pick<Hit, 'model'> => (model === undefined ? {} : { model });
+
+/** A label line that names the model, on its own ("Model: claude-opus-4-5"), near a footer. */
+const MODEL_LINE = rx(`^[ \\t>*_-]*(?:ai[ -])?model(?:[ -]used)?[*_]*:[*_]*[ \\t]*([^\\n]*)`);
+
+/**
+ * The model a text signature names: after the match on its own line, or on a "Model: …" line up to 3
+ * lines below. A line can also mention a model for another reason ("written with Claude to support
+ * GPT-5"), so a match that names Claude, Gemini or Codex/ChatGPT only takes a model of that family.
+ */
+function modelNear(text: string, m: RegExpExecArray): string | undefined {
+  const [line = '', ...below] = text.slice(m.index, m.index + 2000).split('\n', 4);
+  const family = /claude/i.test(m[0]) ? 'Claude' : /gemini/i.test(m[0]) ? 'Gemini' : /codex|chatgpt/i.test(m[0]) ? 'GPT' : '';
+  const own = modelIn(line);
+  if (own?.startsWith(family)) return own;
+  const label = below.map((l) => MODEL_LINE.exec(l)).find((x) => x !== null);
+  const model = modelIn(label?.[1] ?? '');
+  return model?.startsWith(family) ? model : undefined;
+}
+
 function identityHits(s: string, kind: EvidenceKind): Hit[] {
   const hits: Hit[] = [];
   if (s === '') return hits;
   for (const [tool, r] of AI_IDENTITIES) {
     const m = r.exec(s);
-    if (m) hits.push({ tier: 'A', tool, kind, snippet: clip(m[0].trim(), 120) });
+    if (m) hits.push({ tier: 'A', tool, kind, snippet: clip(m[0].trim(), 120), ...named(modelIn(s)) });
   }
   return hits;
 }
@@ -313,14 +337,14 @@ export function detectText(text: string): Hit[] {
   if (text === '') return hits;
   for (const [tool, kind, r] of TEXT_SIGNATURES) {
     const m = r.exec(text);
-    if (m) hits.push({ tier: 'A', tool, kind, snippet: textSnippet(text, m) });
+    if (m) hits.push({ tier: 'A', tool, kind, snippet: textSnippet(text, m), ...(tool === 'Aider' ? {} : named(modelNear(text, m))) });
   }
   let declared = false;
   for (const r of DECLARATIONS) {
     const m = r.exec(text);
     if (m) {
       declared = true;
-      hits.push({ tier: 'B', tool: DECLARED_TOOL, kind: 'declaration', snippet: textSnippet(text, m) });
+      hits.push({ tier: 'B', tool: DECLARED_TOOL, kind: 'declaration', snippet: textSnippet(text, m), ...named(modelNear(text, m)) });
     }
   }
   if (!declared) {
@@ -328,16 +352,17 @@ export function detectText(text: string): Hit[] {
     if (m) {
       // Checkbox lines are template text: only the author's own words can say the AI wrote the code.
       const own = text.replace(/^[ \t]*[-*] \[[ xX]\] [^\n]*$/gm, '');
-      hits.push({ tier: 'B', tool: DECLARED_TOOL, kind: WROTE_CODE.test(own) ? 'declaration' : 'disclosure', snippet: textSnippet(text, m) });
+      hits.push({ tier: 'B', tool: DECLARED_TOOL, kind: WROTE_CODE.test(own) ? 'declaration' : 'disclosure', snippet: textSnippet(text, m), ...named(modelNear(text, m)) });
     }
   }
   for (const [tool, r] of UNVERIFIED_AGENTS) {
     const m = r.exec(text);
     if (m) hits.push({ tier: 'C', tool, kind: 'unverified-agent', snippet: textSnippet(text, m) });
   }
-  for (const m of text.matchAll(CO_AUTHOR_LINE)) {
-    hits.push(...identityHits(m[1] ?? '', 'co-author-trailer'));
-  }
+  const coAuthors: Hit[] = [];
+  for (const m of text.matchAll(CO_AUTHOR_LINE)) coAuthors.push(...identityHits(m[1] ?? '', 'co-author-trailer'));
+  // Several co-author lines of one tool are one piece of evidence: lead with one that names its model.
+  hits.push(...coAuthors.filter((h) => h.model !== undefined), ...coAuthors.filter((h) => h.model === undefined));
   return hits;
 }
 
