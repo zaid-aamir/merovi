@@ -1,15 +1,15 @@
 /**
  * GET /badge/:owner/:repo -> shields.io endpoint JSON (see ShieldsEndpointBadge in types.ts).
  *
- *   badge KV hit ("badge:v3:<owner/repo>", 24 h)           -> serve it
- *   miss, cached scan <= BADGE_CACHE.maxAnalyzeBytes       -> analyze() it, store, serve the AI likelihood
+ *   badge KV hit ("badge:v4:<owner/repo>", 24 h)           -> serve it
+ *   miss, cached scan <= BADGE_CACHE.maxAnalyzeBytes       -> analyze() it, store, serve its result
  *   miss, cached scan too big                              -> "view report" (stored)
  *   miss, no cached scan                                   -> start a scan in the background (cached
  *                                                             like /api/scan), serve a short-lived
  *                                                             "scanning" badge (not stored)
  *   anything fails                                         -> an isError badge (not stored)
  *
- * The likelihood always comes from our own analysis of a scan we fetched; the Worker never accepts a
+ * The result always comes from our own analysis of a scan we fetched; the Worker never accepts a
  * result from a client (query strings and bodies are ignored).
  */
 import type { Report, ScanData, ShieldsEndpointBadge } from '../engine/types';
@@ -45,11 +45,12 @@ export function badgeColor(percent: number): string {
   return 'lightgrey';
 }
 
-/** The report's AI likelihood as a badge: "merovi · AI likelihood 72%". */
+/** A report as a badge: "merovi · AI used (confirmed)" when a signature or declaration was found, else "merovi · AI likelihood 42%". */
 export function badgeFromReport(report: Report): ShieldsEndpointBadge {
   if (report.headline.commits.sampleSize === 0) return viewReportBadge();
-  const { percent } = report.estimate;
-  return { schemaVersion: 1, label: LABEL, message: `AI likelihood ${String(percent)}%`, color: badgeColor(percent), cacheSeconds: 3600 };
+  const { basis, percent } = report.estimate;
+  const message = basis === 'confirmed' ? 'AI used (confirmed)' : `AI likelihood ${String(percent)}%`;
+  return { schemaVersion: 1, label: LABEL, message, color: badgeColor(percent), cacheSeconds: 3600 };
 }
 
 function parseBadgePath(pathname: string): RepoRef | null {

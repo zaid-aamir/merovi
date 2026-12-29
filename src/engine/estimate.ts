@@ -1,23 +1,20 @@
 /**
- * The AI estimate: one number, the AI LIKELIHOOD (the calibrated chance that this repo was built with
- * substantial AI help; internally: that 30% or more of it was), with the reasons that moved it most,
- * up and down. No verdict labels and no "X% of the code is AI" figure (round 2).
+ * The AI estimate: one number, the AI LIKELIHOOD, with what it rests on. No verdict labels and no
+ * "X% of the code is AI" figure. Two cases, both deterministic (no clock, no randomness, no AI service):
  *
- * Two layers, both deterministic (no clock, no randomness, no AI service):
- *  1. PATTERNS: a logistic regression over signals from the commits and pull requests
- *     (timing, bursts, sizes, message and PR style). AI signatures and declarations are removed
- *     from every message before these signals are measured, so the patterns learned to spot
- *     AI-heavy repos without seeing the proof. Timing is measured per author, so a big team
- *     committing around the clock does not look like one fast agent. Weights live in
- *     ./estimate-model.json, written by scripts/estimate/train.ts from real repos, including
- *     modern projects with little declared AI (results: docs/estimate-validation.md). Signals
- *     that mostly measured project era or team size are switched off there (weight 0).
- *  2. PROOF: what the scan found on the record. Declared AI use of 30% or more settles it
- *     (99%). Smaller declared shares, AI config files, unverified
- *     agents and agent-named PR branches add fixed, hand-set amounts (EVIDENCE_WEIGHTS). They are
- *     rules, not learned, because the training labels themselves come from signatures.
- *     With almost no AI on the record, a patterns-only likelihood is capped at 69% while the
- *     model's `lowProofCap` is on (LOW_PROOF).
+ *  1. CONFIRMED: the scan found at least one AI signature or declaration (./confirmed). AI was used, so
+ *     the likelihood is 99% (never 100%: a detection could be wrong). Nothing else moves it.
+ *  2. PATTERNS: no signature found. The number is then the calibrated chance that the repo was built with
+ *     HEAVY AI help (ESTIMATE_SHARE or more of it), and the page says so in those words. Round 3 tried to
+ *     retrain it for "was AI used at all?"; that did not pass its checks (docs/estimate-validation.md).
+ *     - A logistic regression over signals from the commits and pull requests (timing, bursts,
+ *       sizes, message and PR style), trained with every signature and declaration removed. Timing is
+ *       measured per author, so a big team committing around the clock does not look like one fast
+ *       agent. Weights: ./estimate-model.json. Signals that mostly measured project era or team size
+ *       are switched off there (weight 0).
+ *     - Small, hand-set pushes (EVIDENCE_WEIGHTS) for things that hint at AI without confirming it:
+ *       AI config files, unverified agents, agent-named PR branches.
+ *     - Capped at 69% while the model's `lowProofCap` is on (LOW_PROOF): nothing confirmed, nothing certain.
  */
 import { isHousekeeping } from './housekeeping';
 import { cleanBody } from './detectors';
@@ -29,7 +26,8 @@ import { DIST_IDS, scoreDistribution, type ScoreDistribution } from './score-dis
 import { adoptionDate } from './config-files';
 import { evidenceByItem } from './counting';
 import type { CommitNode, Evidence, Report, ScanData } from './types';
-import { ESTIMATE_SHARE, FEATURE_IDS, LOW_PROOF, MODEL, THIN } from './model';
+import { confirmedUse, type ConfirmedUse } from './confirmed-use';
+import { FEATURE_IDS, LOW_PROOF, MODEL, THIN } from './model';
 import type { EstimateModel, FeatureId, FeatureWeights } from './model';
 export { CODE_FEATURES, codeCheckAvailable, ESTIMATE_SHARE, FEATURE_IDS, LOW_PROOF, MODEL, THIN } from './model';
 export type { EstimateModel, FeatureId, FeatureWeights } from './model';
@@ -40,7 +38,7 @@ export type { EstimateModel, FeatureId, FeatureWeights } from './model';
 
 
 export interface EstimateReason {
-  /** Stable id: a feature id, or "declared", "config-files", "unverified-agents", "agent-branches". */
+  /** Stable id: a feature id, or "confirmed", "config-files", "unverified-agents", "agent-branches". */
   id: string;
   /** Plain words, e.g. "Most commits arrived in 3 bursts". */
   text: string;
@@ -51,13 +49,15 @@ export interface EstimateReason {
 }
 
 export interface Estimate {
-  /** The AI likelihood (0..1): calibrated chance that ESTIMATE_SHARE or more of the repo was built with AI. */
+  /** The AI likelihood (0..1). Confirmed: CONFIRMED_CHANCE. Else the calibrated chance of heavy AI help (ESTIMATE_SHARE or more). */
   chance: number;
   /** The likelihood as a whole percent for display, 1..99. */
   percent: number;
-  /** 'declared': the proof alone settles it (declared share >= ESTIMATE_SHARE). Else 'patterns'. */
-  basis: 'declared' | 'patterns';
-  /** The 3-5 signals that moved the estimate most, strongest first, both directions. */
+  /** 'confirmed': an AI signature or declaration was found, which settles it. Else 'patterns'. */
+  basis: 'confirmed' | 'patterns';
+  /** What was found, in plain words (null: nothing confirmed). */
+  confirmed: ConfirmedUse | null;
+  /** The 3-5 signals that moved the estimate most, strongest first, both directions. Confirmed: only that. */
   reasons: EstimateReason[];
   /** One short line when there is too little history to judge well (e.g. "Too little history to judge: ..."), else null. */
   thin: string | null;
@@ -516,19 +516,8 @@ export function patternChance(f: Features, m: EstimateModel = MODEL): { chance: 
  * Proof layer and the final estimate
  * ======================================================================================== */
 
-/** Hand-set pushes on the log-odds scale for proof below the 30% bar (see the file comment). */
+/** Hand-set pushes on the log-odds scale for hints that confirm nothing (see the file comment). */
 export const EVIDENCE_WEIGHTS = {
-  /** Any declared AI use at all... */
-  declaredAny: 0.6,
-  /** ...plus this much per whole share declared (10% declared -> +0.6). */
-  declaredPerShare: 6,
-  /**
-   * ...but items whose only proof is a disclosure (AI helped, how much not said: a ticked "AI was
-   * used" box, "Assisted-by:") count this much per share instead: weaker proof (owner decision,
-   * December 2026). Without it nodejs/node (25% disclosures, under 1% saying the AI wrote code)
-   * read 80% in round 2.
-   */
-  disclosedPerShare: 3,
   /**
    * An AI tool config file (CLAUDE.md, AGENTS.md, .cursor/, ...) in the repo. Small: most big
    * projects now have one (42 of 50 in the December 2026 check), often as an AI policy. It shows
@@ -568,8 +557,8 @@ export function templateOrigin(scan: Pick<ScanData, 'repo' | 'rootCommit'>): str
   return null;
 }
 
-/** Chance shown when declared AI use alone reaches ESTIMATE_SHARE. */
-export const DECLARED_CHANCE = 0.99;
+/** Chance shown when AI use is confirmed. Never 1: a detection could be wrong. */
+export const CONFIRMED_CHANCE = 0.99;
 
 
 /** Share of merged PRs (bots included: copilot-swe-agent opens its own) from agent-named branches. */
@@ -693,6 +682,8 @@ function featureText(id: FeatureId, f: Features, high: boolean): string {
 export interface EstimateInputs {
   scan: ScanData;
   report: Pick<Report, 'headline' | 'repoEvidence' | 'unverified' | 'patterns'> & Partial<Pick<Report, 'evidence'>>;
+  /** Confirmed AI use over everything the scan read (missing: worked out from report.evidence). */
+  confirmed?: ConfirmedUse | null;
 }
 
 /** What the proof layer reads: the shares and counts the scan's proof gives. */
@@ -700,10 +691,9 @@ export interface ProofSummary {
   /** Declared (tier A/B) share of sampled commits and of merged PRs. */
   commitsShare: number;
   prsShare: number;
-  /**
-   * Like the larger of the two shares, but without items whose only proof is a ticked disclosure box
-   * (EvidenceKind 'disclosure'): only this share can trigger the 30%-declared rule. Missing = same.
-   */
+  /** Confirmed AI use. Missing (training dumps): any declared share above 0 counts as confirmed. */
+  confirmed?: ConfirmedUse | null;
+  /** Training files only: the larger share without disclosure-only items (strongDeclaredShare). */
   strongShare?: number;
   /** AI config files found (paths or tool names, for the reason text). */
   configFiles: string[];
@@ -718,7 +708,7 @@ export interface ProofSummary {
   branchCount: number;
 }
 
-/** Share of items with proof other than a ticked disclosure box alone. Pure. */
+/** Share of items with proof other than a ticked disclosure box alone (the training labels read it). Pure. */
 export function strongDeclaredShare(report: Pick<Report, 'evidence' | 'headline'>): number {
   const of = (key: 'commit' | 'pr', h: Report['headline']['commits']) => {
     if (h.sampleSize === 0) return 0;
@@ -729,13 +719,13 @@ export function strongDeclaredShare(report: Pick<Report, 'evidence' | 'headline'
   return Math.max(of('commit', report.headline.commits), of('pr', report.headline.prs));
 }
 
-export function proofSummary(scan: ScanData, report: EstimateInputs['report']): ProofSummary {
+export function proofSummary({ scan, report, confirmed }: EstimateInputs): ProofSummary {
   const shareOf = (h: Report['headline']['commits']) => (h.sampleSize > 0 ? h.declared / h.sampleSize : 0);
   const branches = agentBranchShare(scan);
   return {
     commitsShare: shareOf(report.headline.commits),
     prsShare: shareOf(report.headline.prs),
-    strongShare: report.evidence ? strongDeclaredShare({ evidence: report.evidence, headline: report.headline }) : undefined,
+    confirmed: confirmed ?? (report.evidence ? confirmedUse(report.evidence, report.headline) : null),
     configFiles: report.repoEvidence.filter((e) => e.kind === 'config-file').map((e) => (e.subject.type === 'file' ? e.subject.path : e.tool)),
     hiddenTraces: hiddenTraceTexts(report.repoEvidence),
     template: templateOrigin(scan),
@@ -755,33 +745,36 @@ export function hiddenTraceTexts(repoEvidence: readonly Pick<Evidence, 'kind' | 
 }
 
 /** The estimate for a scan, given the proof analyze() already found. Pure. */
-export function estimate({ scan, report }: EstimateInputs, m: EstimateModel = MODEL, textModel: TextModel | null = null): Estimate {
-  return estimateFromParts(extractFeatures(scan, textModel), proofSummary(scan, report), m);
+export function estimate(input: EstimateInputs, m: EstimateModel = MODEL, textModel: TextModel | null = null): Estimate {
+  return estimateFromParts(extractFeatures(input.scan, textModel), proofSummary(input), m);
 }
 
 /** The estimate from measured signals and the proof summary (training uses this directly). Pure. */
 export function estimateFromParts(f: Features, proof: ProofSummary, m: EstimateModel = MODEL): Estimate {
-  const p = patternChance(f, m);
-  const { commitsShare, prsShare } = proof;
-  const declared = Math.max(commitsShare, prsShare);
-  const strong = Math.min(declared, proof.strongShare ?? declared);
-  const declaredOn = prsShare > commitsShare ? 'merged pull requests' : 'commits';
+  const r4 = (x: number | null) => (x === null || !Number.isFinite(x) ? null : Math.round(x * 10000) / 10000);
+  const facts = {
+    model: { version: m.version, accuracy: m.accuracy, testRepos: m.testRepos },
+    signals: Object.fromEntries(FEATURE_IDS.map((id) => [id, r4(f.values[id])])),
+    measured: { commits: f.commitCount, prs: f.prCount, authors: f.extra.authors },
+  };
 
+  const confirmed = proof.confirmed ?? null;
+  if (confirmed !== null || proof.commitsShare > 0 || proof.prsShare > 0) {
+    return {
+      chance: CONFIRMED_CHANCE,
+      percent: Math.round(CONFIRMED_CHANCE * 100),
+      basis: 'confirmed',
+      confirmed,
+      reasons: [{ id: 'confirmed', text: confirmed?.headline ?? 'AI use confirmed.', direction: 'up', effect: 100 }],
+      thin: null,
+      ...facts,
+    };
+  }
+
+  const p = patternChance(f, m);
   const reasons: EstimateReason[] = [];
   let logit = p.logit;
 
-  if (declared > 0) {
-    const effect = EVIDENCE_WEIGHTS.declaredAny + EVIDENCE_WEIGHTS.declaredPerShare * strong + EVIDENCE_WEIGHTS.disclosedPerShare * (declared - strong);
-    reasons.push({
-      id: 'declared',
-      text: `${declared < 0.01 ? 'Under 1%' : `${String(Math.floor(declared * 100))}%`} of ${declaredOn} carry an AI tool's signature or a declaration${
-        strong < declared ? ` (${strong < 0.01 ? 'under 1%' : `${String(Math.floor(strong * 100))}%`} say the AI wrote code; the rest only disclose AI help)` : ''
-      }`,
-      direction: 'up',
-      effect: strong >= ESTIMATE_SHARE ? 100 : effect,
-    });
-    logit += effect;
-  }
   if (proof.configFiles.length > 0) {
     const names = proof.configFiles;
     const shown = names.slice(0, 2).join(' and ');
@@ -800,7 +793,7 @@ export function estimateFromParts(f: Features, proof: ProofSummary, m: EstimateM
     reasons.push({ id: 'hidden-traces', text: hidden[0] ?? '', direction: 'up', effect: EVIDENCE_WEIGHTS.configFiles });
     logit += EVIDENCE_WEIGHTS.configFiles;
   }
-  if (proof.template && strong < ESTIMATE_SHARE) {
+  if (proof.template) {
     reasons.push({
       id: 'template',
       text: `Started from ${proof.template}: its first code came from the template, not from the people (or tools) working on it`,
@@ -832,21 +825,20 @@ export function estimateFromParts(f: Features, proof: ProofSummary, m: EstimateM
     reasons.push({ id, text: featureText(id, f, high), direction: effect > 0 ? 'up' : 'down', effect });
   }
 
-  const basis = strong >= ESTIMATE_SHARE ? 'declared' : 'patterns';
-  let chance = basis === 'declared' ? DECLARED_CHANCE : sigmoid(logit);
+  let chance = sigmoid(logit);
   let capReason: EstimateReason | null = null;
-  if (m.lowProofCap && basis === 'patterns' && declared < LOW_PROOF.share && branches.share < LOW_PROOF.branchShare && chance > LOW_PROOF.chance) {
+  if (m.lowProofCap && branches.share < LOW_PROOF.branchShare && chance > LOW_PROOF.chance) {
     const capped = Math.log(LOW_PROOF.chance / (1 - LOW_PROOF.chance));
     capReason = {
       id: 'low-proof',
-      text: `Little AI use on the record: under ${pct(LOW_PROOF.share)} of commits and pull requests carry AI signatures`,
+      text: `No AI signature found, so patterns alone stop at ${pct(LOW_PROOF.chance)}`,
       direction: 'down',
       effect: capped - logit,
     };
     chance = LOW_PROOF.chance;
   }
   const thin =
-    basis === 'patterns' && f.commitCount < THIN.minCommits
+    f.commitCount < THIN.minCommits
       ? `Too little history to judge well: only ${String(f.commitCount)} commit${f.commitCount === 1 ? '' : 's'} to read.`
       : null;
 
@@ -875,15 +867,13 @@ export function estimateFromParts(f: Features, proof: ProofSummary, m: EstimateM
     shown.push(capReason);
   }
 
-  const r4 = (x: number | null) => (x === null || !Number.isFinite(x) ? null : Math.round(x * 10000) / 10000);
   return {
     chance,
     percent: Math.max(1, Math.min(99, Math.round(chance * 100))),
-    basis,
+    basis: 'patterns',
+    confirmed: null,
     reasons: shown,
     thin,
-    model: { version: m.version, accuracy: m.accuracy, testRepos: m.testRepos },
-    signals: Object.fromEntries(FEATURE_IDS.map((id) => [id, r4(f.values[id])])),
-    measured: { commits: f.commitCount, prs: f.prCount, authors: f.extra.authors },
+    ...facts,
   };
 }

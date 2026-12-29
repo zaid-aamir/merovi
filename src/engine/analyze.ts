@@ -12,6 +12,7 @@ import { clip, detectCommit, detectPrAuthor, detectPrDescription, redactEmails, 
 import { commitUrl, prCommitUrl, prUrl, repoUrl } from './github-urls';
 import { buildNotes, buildPatterns, buildQuestions, buildSeries } from './insights';
 import { classifyMerge, type MergeStyle } from './merge-style';
+import { confirmedUse, type ConfirmedUse } from './confirmed-use';
 import { estimate, MODEL } from './estimate';
 import { scoreCommits, whereToLook } from './leads';
 import { buildTimeline, changePoint } from './timeline';
@@ -310,7 +311,7 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
       pushedAt: repo.pushedAt,
     },
     headline: headlines,
-    estimate: windowEstimate(scan, { headline: headlines, repoEvidence, unverified: unverifiedItems, patterns, evidence }, options.textModel ?? null),
+    estimate: windowEstimate(scan, { headline: headlines, repoEvidence, unverified: unverifiedItems, patterns, evidence }, confirmedUse(evidence, headlines), options.textModel ?? null),
     leads,
     timeline: buildTimeline(scan, evidence, leads, cp),
     evidence,
@@ -334,34 +335,25 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
 
 /**
  * The estimate on the standard window only (the newest 500 commits / 200 merged PRs), so Deep and
- * Max scans give the same estimate as a standard scan. Proof counts are re-made for the window;
- * the report's own headline and proof lists still cover everything read.
+ * Max scans give the same patterns likelihood as a standard scan. `confirmed` is the exception: it covers
+ * everything read, because one signature anywhere settles whether AI was used. Tier C items are cut to the window.
  */
-function windowEstimate(scan: ScanData, report: Pick<Report, 'headline' | 'repoEvidence' | 'unverified' | 'patterns' | 'evidence'>, textModel: TextModel | null): Report['estimate'] {
+function windowEstimate(
+  scan: ScanData,
+  report: Pick<Report, 'headline' | 'repoEvidence' | 'unverified' | 'patterns' | 'evidence'>,
+  confirmed: ConfirmedUse | null,
+  textModel: TextModel | null,
+): Report['estimate'] {
   const win = standardWindow(scan);
-  if (win === scan) return estimate({ scan, report }, MODEL, textModel);
-  const shas = new Set(win.commits.filter(isPresent).map((c) => c.sha));
-  const numbers = new Set(win.prs.filter(isPresent).map((p) => p.number));
-  // Proof found through a PR exists only if that PR is in the window: an older PR read by a deeper
-  // scan may credit a commit inside the window (PRs are ordered by creation, commits by date).
-  const inWindow = <T extends Pick<Evidence, 'counts' | 'source'>>(e: T): T | null => {
-    const prIn = e.counts.pr !== null && numbers.has(e.counts.pr);
-    if (e.source !== 'commit' && !prIn) return null;
-    const commit = e.counts.commit !== null && shas.has(e.counts.commit) ? e.counts.commit : null;
-    const pr = prIn ? e.counts.pr : null;
-    return commit === null && pr === null ? null : { ...e, counts: { commit, pr } };
+  if (win === scan) return estimate({ scan, report, confirmed }, MODEL, textModel);
+  const prs = win.prs.filter(isPresent);
+  const shas = new Set([...win.commits.filter(isPresent).map((c) => c.sha), ...prs.map((p) => p.mergeCommit?.sha)]);
+  const numbers = new Set(prs.map((p) => p.number));
+  const inWindow = (e: Evidence): boolean => {
+    if (e.subject.type === 'pr') return numbers.has(e.subject.number);
+    return e.subject.type === 'commit' && shas.has(e.subject.sha);
   };
-  const evidence = report.evidence.map(inWindow).filter(isPresent);
-  const unverified = report.unverified.map(inWindow).filter(isPresent);
-  const head = (key: 'commit' | 'pr', h: Headline, sampleSize: number): Headline => {
-    const counted = countDeclared(evidence, key);
-    return { ...h, ...counted, sampleSize, percentFloor: percentFloor(counted.declared, sampleSize) };
-  };
-  const headline = {
-    commits: head('commit', report.headline.commits, win.commits.filter(isPresent).length),
-    prs: head('pr', report.headline.prs, win.prs.filter(isPresent).length),
-  };
-  return estimate({ scan: win, report: { ...report, headline, evidence, unverified } }, MODEL, textModel);
+  return estimate({ scan: win, report: { ...report, unverified: report.unverified.filter(inWindow) }, confirmed }, MODEL, textModel);
 }
 
 /** Newest first by date (undated last). Stable, so ties keep detection order. */
