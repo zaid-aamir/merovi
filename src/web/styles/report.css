@@ -919,3 +919,42 @@
 .leads__date {
   color: var(--c-text-muted);
 }
+
+/* Event dates (report/event-dates.tsx): the pill and panel are the "Scan settings" ones (base.css) */
+.event__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.event__field {
+  display: grid;
+  flex: 1 1 210px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.event__field .field {
+  width: 100%;
+}
+
+.event__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.event__result {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.event__summary {
+  font-weight: 600;
+}
+
+.event__detail {
+  color: var(--c-text-2);
+  font-size: var(--fs-small);
+}

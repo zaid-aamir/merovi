@@ -53,7 +53,7 @@ export function ReportPage({ repo, analyze, fetchImpl = defaultFetch, origin }: 
     setSettings(s);
     saveSettings(s);
     try {
-      history.replaceState(history.state, '', `${location.pathname}${settingsQuery(s)}${location.hash}`);
+      history.replaceState(history.state, '', `${location.pathname}${settingsQuery(s, location.search)}${location.hash}`);
     } catch {
       // The address could not be changed: the scan still runs with the new settings.
     }

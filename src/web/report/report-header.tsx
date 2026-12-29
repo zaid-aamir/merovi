@@ -19,11 +19,13 @@ export interface ReportHeaderProps {
   requested: RepoRef;
   /** Site origin for the share link and the badge, e.g. "https://merovi.example". */
   origin: string;
+  /** Added to the "Share report" link: the event dates, when they are set ("?from=…"). */
+  shareQuery?: string;
 }
 
 const BADGE_PANEL_ID = 'badge-panel';
 
-export function ReportHeader({ report, requested, origin }: ReportHeaderProps) {
+export function ReportHeader({ report, requested, origin, shareQuery = '' }: ReportHeaderProps) {
   const [badgeOpen, setBadgeOpen] = useState(false);
   const r = report.repo;
   const repo: RepoRef = { owner: r.owner, name: r.name };
@@ -65,7 +67,7 @@ export function ReportHeader({ report, requested, origin }: ReportHeaderProps) {
             >
               Get badge
             </button>
-            <CopyButton class="btn--blush" value={reportUrl(repo, origin)} label="Share report" announce="Link copied" />
+            <CopyButton class="btn--blush" value={`${reportUrl(repo, origin)}${shareQuery}`} label="Share report" announce="Link copied" />
           </>
         }
       />

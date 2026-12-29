@@ -1,6 +1,7 @@
 /**
  * The finished report (analyze() output): the frame only. In order:
  *   page head (repo name, "Get badge", "Share report"; the badge panel opens under it)
+ *   -> the optional event dates for judges (event-dates.tsx: a view only, never part of the estimate)
  *   -> the likelihood card (the AI estimate: AI likelihood, what moved it, "Is this right?")
  *   -> "Proof we found": the declared-AI numbers (summary card)
  *   -> tabs: Evidence | Patterns | Questions to ask | About this scan.
@@ -9,7 +10,7 @@
  * This component owns which tab is open, the address hash and "reveal": taking the visitor to
  * one item in whichever tab holds it (see reveal.tsx).
  *   #evidence  #patterns  #questions  #about-scan   open that tab
- *   #ev-<id>   #pat-<id>  #squashtrace-help         open the item's tab and go to the item
+ *   #ev-<id>   #pat-<id>  #squashtrace-help  #timeline   open the item's tab and go to the item
  */
 import type { ComponentChildren } from 'preact';
 import { depthLine, depthStoppedLine } from '../../engine/depth';
@@ -17,6 +18,7 @@ import { useCallback, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { RepoRef } from '../../engine/repo';
 import type { CacheStatus, Report } from '../../engine/types';
 import { TabPanel, Tabs, type TabDef } from '../ui/tabs';
+import { EventDates, useEventDates } from './event-dates';
 import { EvidenceTab } from './evidence-tab';
 import { PatternsTab } from './patterns-tab';
 import { QuestionsTab } from './questions-tab';
@@ -71,6 +73,7 @@ function tabHolding(elementId: string, report: Report): ReportTabId | null {
 
 export function ReportView({ report, requested, cache, origin, settingsControl }: ReportViewProps) {
   const siteOrigin = origin ?? location.origin;
+  const event = useEventDates(report);
 
   // First render: a deep link (#patterns, #ev-...) decides the tab and the item to go to.
   const [active, setActive] = useState<ReportTabId>(() => {
@@ -141,8 +144,9 @@ export function ReportView({ report, requested, cache, origin, settingsControl }
   return (
     <RevealContext.Provider value={revealApi}>
       <div class="report">
-        <ReportHeader report={report} requested={requested} origin={siteOrigin} />
+        <ReportHeader report={report} requested={requested} origin={siteOrigin} shareQuery={event.shareQuery} />
         {settingsControl}
+        <EventDates report={report} event={event} />
         <LikelihoodCard estimate={report.estimate} depth={depthLine(report)} depthStopped={depthStoppedLine(report.source.depth)}>
           <Feedback report={report} />
         </LikelihoodCard>
@@ -160,7 +164,7 @@ export function ReportView({ report, requested, cache, origin, settingsControl }
           <EvidenceTab report={report} />
         </TabPanel>
         <TabPanel idBase={TABS_ID_BASE} id="patterns" active={active}>
-          <PatternsTab report={report} />
+          <PatternsTab report={report} event={event.shown} />
         </TabPanel>
         <TabPanel idBase={TABS_ID_BASE} id="questions" active={active}>
           <QuestionsTab report={report} />
