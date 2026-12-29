@@ -45,12 +45,18 @@ export function settingsFromSearch(search: string, base: ScanSettings): ScanSett
   };
 }
 
-/** "?depth=deep&code=1" ("" for the defaults). */
-export function settingsQuery(s: ScanSettings): string {
-  const q = new URLSearchParams();
+/**
+ * "?depth=deep&code=1" ("" for the defaults). Given an address's query, every other parameter in it
+ * (the event dates) is kept.
+ */
+export function settingsQuery(s: ScanSettings, search = ''): string {
+  const q = new URLSearchParams(search);
   if (s.depth !== 'standard') q.set('depth', s.depth);
+  else q.delete('depth');
   if (s.code) q.set('code', '1');
-  const out = q.toString();
+  else q.delete('code');
+  // ":" and "/" are allowed in a query: keep dates and time zones readable.
+  const out = q.toString().replace(/%3A/g, ':').replace(/%2F/g, '/');
   return out === '' ? '' : `?${out}`;
 }
 

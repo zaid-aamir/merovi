@@ -11,13 +11,20 @@
  * around it are ordinary text, which keeps its size. They are aria-hidden: the SVG's title and
  * description, the legend and the data table are the text alternative.
  *
+ * "AI (confirmed)" marks: one blush dot per bar that holds commits or pull requests with confirmed
+ * AI use. A dot for one item links to it; a dot for several shows them in the list under the chart
+ * (confirmed-marks.tsx), which has every mark. Event dates (event-window.ts) shade their part.
+ *
  * The bars grow from the baseline one after another. That is a CSS animation, so it starts when
  * the Patterns tab is shown (a hidden panel is display: none) and needs no script.
  */
+import { useState } from 'preact/hooks';
 import type { MarkerKind, TimelineMarker } from '../../engine/timeline';
 import type { CommitSeries, SeriesBucket } from '../../engine/types';
 import { stagger } from '../ui/motion';
-import { formatDate, plural } from './format';
+import { CONFIRMED_LABEL, ConfirmedList, isConfirmedMarker, markDetails, type Confirmed, type ShownEvent } from './confirmed-marks';
+import type { EventWindow } from './event-window';
+import { formatDate, formatNumber, plural } from './format';
 
 /* The drawing's own units. Only the proportions matter: the SVG stretches to its box. */
 const W = 600;
@@ -90,7 +97,7 @@ export function chartSummary(series: CommitSeries): string {
 /** Marker rows under the bars (top to bottom) and their words. */
 const MARK_ROW: Readonly<Record<MarkerKind, number>> = { proof: 0, lead: 1, 'config-added': 2, 'config-removed': 2, 'change-point': 2 };
 export const MARK_WORDS: Readonly<Record<MarkerKind, string>> = {
-  proof: 'Declared AI use (proof)',
+  proof: CONFIRMED_LABEL,
   lead: 'Reads like an AI agent’s, no signature ("Where to look")',
   'config-added': 'AI tool config file added',
   'config-removed': 'AI tool config file deleted',
@@ -104,6 +111,35 @@ export function bucketIndex(buckets: readonly SeriesBucket[], iso: string): numb
   let i = 0;
   while (i + 1 < buckets.length && (buckets[i + 1]?.start ?? '') <= day) i++;
   return i;
+}
+
+/** Where a moment sits along the bars, in slots (0 = left edge); infinite when it is off the chart. */
+function slotAt(series: CommitSeries, ms: number): number {
+  const starts = series.buckets.map((b) => Date.parse(`${b.start}T00:00:00Z`));
+  const last = new Date(starts[starts.length - 1] ?? 0);
+  // The end of the last bar's day, week or month.
+  if (series.interval === 'month') last.setUTCMonth(last.getUTCMonth() + 1);
+  else last.setUTCDate(last.getUTCDate() + (series.interval === 'week' ? 7 : 1));
+  const edges = [...starts, last.getTime()];
+  if (ms < (edges[0] ?? 0)) return -Infinity;
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const a = edges[i] ?? 0;
+    const b = edges[i + 1] ?? 0;
+    if (ms < b) return i + (ms - a) / (b - a);
+  }
+  return Infinity;
+}
+
+/**
+ * The part of the chart the event covers, in slots, or null when it lies outside the chart. An end
+ * that is open or off the chart has no edge line there.
+ */
+export function eventSpan(series: CommitSeries, w: EventWindow): { from: number; to: number; startLine: boolean; endLine: boolean } | null {
+  const count = series.buckets.length;
+  const a = w.start === null ? -Infinity : slotAt(series, w.start);
+  const b = w.end === null ? Infinity : slotAt(series, w.end);
+  if (count === 0 || a === Infinity || b === -Infinity) return null;
+  return { from: Math.max(0, a), to: Math.min(count, b), startLine: a >= 0, endLine: b <= count };
 }
 
 /** One marker per bucket and kind (the first); `more` = how many others it stands for. */
@@ -120,7 +156,15 @@ export function placeMarkers(buckets: readonly SeriesBucket[], markers: readonly
   return [...byKey.values()];
 }
 
-export function CommitChart({ series, markers = [] }: { series: CommitSeries; markers?: readonly TimelineMarker[] }) {
+export interface CommitChartProps {
+  series: CommitSeries;
+  markers?: readonly TimelineMarker[];
+  /** The event dates to shade, or null. */
+  event?: ShownEvent | null;
+}
+
+export function CommitChart({ series, markers = [], event = null }: CommitChartProps) {
+  const [pick, setPick] = useState<{ at: number; n: number } | null>(null);
   const buckets = series.buckets;
   if (buckets.length === 0) {
     return <p class="muted">No commits to chart.</p>;
@@ -141,6 +185,12 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
   const placed = placeMarkers(buckets, markers);
   const kinds = (Object.keys(MARK_WORDS) as MarkerKind[]).filter((k) => placed.some((p) => p.m.kind === k));
   const change = placed.find((p) => p.m.kind === 'change-point');
+  const confirmed = markers.filter(isConfirmedMarker);
+  const others = markers.filter((m) => !isConfirmedMarker(m));
+  const marksAt = (at: number): Confirmed[] => confirmed.filter((m) => bucketIndex(buckets, m.date) === at);
+  const labelOf = (at: number) => bucketLabel(series.interval, buckets[at]?.start ?? '');
+  const picked = pick && { marks: marksAt(pick.at), label: labelOf(pick.at), n: pick.n };
+  const span = event && eventSpan(series, event.window);
 
   return (
     <figure class="chart">
@@ -166,9 +216,13 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
                 preserveAspectRatio="none"
               >
                 <title id="chart-title">Commits over time</title>
-                <desc id="chart-desc">{chartSummary(series)}</desc>
+                <desc id="chart-desc">
+                  {chartSummary(series)}
+                  {event && span ? ` The event dates are shaded: ${event.text}.` : ''}
+                </desc>
 
                 {covered > 0 && <rect class="chart-nodata" x={0} y={0} width={covered * slot} height={BASE} />}
+                {span && <rect class="chart-event" x={span.from * slot} y={0} width={(span.to - span.from) * slot} height={BASE} />}
 
                 {buckets.map((b, i) => {
                   const x = i * slot + (slot - barW) / 2;
@@ -186,6 +240,8 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
                 })}
 
                 {change && <line class="chart-change" x1={(change.at + 0.5) * slot} x2={(change.at + 0.5) * slot} y1={HEAD} y2={BASE} />}
+                {span?.startLine && <line class="chart-event-edge" x1={span.from * slot} x2={span.from * slot} y1={0} y2={BASE} />}
+                {span?.endLine && <line class="chart-event-edge" x1={span.to * slot} x2={span.to * slot} y1={0} y2={BASE} />}
                 <line class="chart-axis" x1={0} x2={W} y1={BASE} y2={BASE} />
               </svg>
               {covered > 0 && (
@@ -195,18 +251,38 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
               )}
             </div>
             {placed.length > 0 && (
-              <ul class="chart-marks" aria-label="Timeline markers: each opens GitHub">
-                {placed.map(({ m, at, more }) => (
-                  <li key={`${m.kind}-${String(at)}`} class={`chart-mark chart-mark--${m.kind}`} style={{ '--at': Number(((at + 0.5) / count).toFixed(4)), '--row': MARK_ROW[m.kind] }}>
-                    <a href={m.url} rel="noopener noreferrer" title={more > 0 ? `${m.label} (and ${String(more)} more here)` : m.label}>
+              <ul class="chart-marks" aria-label="Timeline markers">
+                {placed.map(({ m, at, more }) => {
+                  const many = more > 0 && isConfirmedMarker(m);
+                  const text = many
+                    ? `${formatNumber(more + 1)} ${CONFIRMED_LABEL} marks, ${labelOf(at)}: show them`
+                    : isConfirmedMarker(m)
+                      ? `${CONFIRMED_LABEL}: ${markDetails(m, event)} · ${m.label}`
+                      : `${m.label}${more > 0 ? ` (and ${String(more)} more in this ${per})` : ''}`;
+                  const inner = (
+                    <>
                       <span class="chart-mark__dot" aria-hidden="true" />
-                      <span class="visually-hidden">
-                        {m.label}
-                        {more > 0 ? ` (and ${String(more)} more in this ${per})` : ''}
-                      </span>
-                    </a>
-                  </li>
-                ))}
+                      <span class="visually-hidden">{text}</span>
+                    </>
+                  );
+                  return (
+                    <li
+                      key={`${m.kind}-${String(at)}`}
+                      class={`chart-mark chart-mark--${m.kind}${many ? ' chart-mark--many' : ''}`}
+                      style={{ '--at': Number(((at + 0.5) / count).toFixed(4)), '--row': MARK_ROW[m.kind] }}
+                    >
+                      {many ? (
+                        <button type="button" class="chart-mark__hit" title={text} onClick={() => setPick((p) => ({ at, n: (p?.n ?? 0) + 1 }))}>
+                          {inner}
+                        </button>
+                      ) : (
+                        <a class="chart-mark__hit" href={m.url} rel="noopener noreferrer" title={text}>
+                          {inner}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             <div class="chart__x nums" aria-hidden="true">
@@ -230,6 +306,12 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
               <span class={`chart-mark__dot chart-mark__dot--key chart-mark--${k}`} aria-hidden="true" /> {MARK_WORDS[k]}
             </li>
           ))}
+          {event && (
+            <li>
+              <span class="chart-swatch chart-swatch--event" aria-hidden="true" /> Event dates: {event.text}
+              {span ? '' : ' (outside the dates on this timeline)'}
+            </li>
+          )}
           {covered > 0 && (
             <li>
               <span class="chart-swatch chart-swatch--nodata" aria-hidden="true" /> No pull request data for this period, so
@@ -243,11 +325,15 @@ export function CommitChart({ series, markers = [] }: { series: CommitSeries; ma
             chart.
           </p>
         )}
-        {markers.length > 0 && (
+        <p class="chart__truth">
+          Unmarked commits have no AI signature. That doesn&apos;t mean a person wrote them: many AI tools leave no trace.
+        </p>
+        <ConfirmedList marks={confirmed} event={event} picked={picked} onShowAll={() => setPick(null)} />
+        {others.length > 0 && (
           <details class="chart-table">
-            <summary>Show the timeline markers as a list</summary>
+            <summary>Show the other timeline markers as a list</summary>
             <ul class="chart-marklist">
-              {markers.map((m, i) => (
+              {others.map((m, i) => (
                 <li key={`${m.kind}-${String(i)}`}>
                   <span class="nums">{formatDate(m.date)}</span> · {MARK_WORDS[m.kind]}:{' '}
                   <a href={m.url} rel="noopener noreferrer">

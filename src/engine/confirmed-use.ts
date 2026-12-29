@@ -25,6 +25,11 @@ export interface ConfirmedUse {
 /** Tools listed by name in the headline; the rest are "and N more". */
 const MAX_TOOLS = 4;
 
+/** AI app builders, as detectors.ts names them. */
+const BUILDERS: ReadonlySet<string> = new Set(['Lovable', 'Bolt', 'v0', 'Replit']);
+/** "Built with Lovable" needs the builder's own signature on at least this share of the commits read. */
+const BUILT_WITH_SHARE = 0.5;
+
 const num = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const count = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
@@ -42,11 +47,12 @@ function toolList(tools: readonly string[]): string {
   return ` (${tools.slice(0, MAX_TOOLS).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''})`;
 }
 
-/** The headline sentence. New wordings (e.g. "built with Lovable") go here. */
-function headlineText(u: Pick<ConfirmedUse, 'commits' | 'prs' | 'tools'>, signed: boolean, declared: boolean): string {
+/** The headline sentence. `builder`: the app builder that signed most of the commits, if one did. */
+function headlineText(u: Pick<ConfirmedUse, 'commits' | 'prs' | 'tools'>, signed: boolean, declared: boolean, builder: string | undefined): string {
   const where = [u.commits > 0 ? count(u.commits, 'commit') : '', u.prs > 0 ? count(u.prs, 'pull request') : ''].filter(Boolean).join(' and ');
   const items = u.commits + u.prs;
   const tool = u.tools[0];
+  if (builder !== undefined) return `AI use confirmed: built with ${builder}. AI signatures${declared ? ' and declarations' : ''} on ${where}${u.tools.length > 1 ? toolList(u.tools) : ''}.`;
   if (!signed) return `AI use confirmed: ${where} ${items === 1 ? 'says' : 'say'} AI was used.`;
   if (declared) return `AI use confirmed: AI signatures and declarations on ${where}${toolList(u.tools)}.`;
   if (items === 1 && u.tools.length === 1 && tool !== undefined) return `AI use confirmed: we found ${article(tool)} ${tool} signature on ${where}.`;
@@ -87,9 +93,12 @@ export function confirmedUse(evidence: readonly Evidence[], headline: { commits:
     prs: single ? Number(single === 'pr') : headline.prs.declared,
     tools: [...tools].sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1)).map(([tool]) => tool),
   };
+  // One builder commit in a long history is not "built with": the builder must have signed most commits.
+  const builderCommits = (tool: string) => new Set(items.filter((e) => e.tier === 'A' && e.tool === tool && e.counts.commit !== null).map((e) => e.counts.commit)).size;
+  const builder = use.tools.find((t) => BUILDERS.has(t) && builderCommits(t) > 0 && builderCommits(t) >= BUILT_WITH_SHARE * headline.commits.sampleSize);
   return {
     ...use,
-    headline: headlineText(use, signedPlaces.size > 0, items.some((e) => !signedPlaces.has(placeOf(e)))),
+    headline: headlineText(use, signedPlaces.size > 0, items.some((e) => !signedPlaces.has(placeOf(e))), builder),
     howMuch: howMuchText(headline),
   };
 }

@@ -132,9 +132,14 @@ describe.each(FIXTURES)('analyze(%s)', (name, scan) => {
     for (const n of report.notes) if (n.url !== undefined) expect(isGitHubUrl(n.url)).toBe(true);
   });
 
-  it('never contains a human email or login', () => {
-    const text = JSON.stringify({ ...report, source: undefined });
-    for (const id of humanIdentities(scan)) expect(text.includes(id), id).toBe(false);
+  it('never contains a human email, and names people only as the author of an "AI (confirmed)" mark', () => {
+    const all = JSON.stringify({ ...report, source: undefined });
+    const timeline = (report.timeline ?? []).map((m) => (m.confirmed ? { ...m, confirmed: { ...m.confirmed, author: null } } : m));
+    const withoutAuthors = JSON.stringify({ ...report, source: undefined, timeline });
+    for (const id of humanIdentities(scan)) {
+      expect(withoutAuthors.includes(id), id).toBe(false);
+      if (id.includes('@')) expect(all.includes(id), id).toBe(false);
+    }
   });
 
   it('lists evidence newest first', () => {

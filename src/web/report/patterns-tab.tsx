@@ -8,10 +8,12 @@
  */
 import type { Pattern, Report } from '../../engine/types';
 import { CommitChart } from './chart';
+import type { ShownEvent } from './confirmed-marks';
 import { EvidenceRow, GitHubLink } from './evidence-row';
 import { formatNumber } from './format';
+import { TIMELINE_ID } from './reveal';
 
-export function PatternsTab({ report }: { report: Report }) {
+export function PatternsTab({ report, event = null }: { report: Report; event?: ShownEvent | null }) {
   return (
     <section class="patterns" aria-labelledby="patterns-title">
       <h2 id="patterns-title" class="visually-hidden">
@@ -22,10 +24,12 @@ export function PatternsTab({ report }: { report: Report }) {
         These are the signals the AI estimate reads.
       </p>
 
-      <h3>Timeline: commits over time</h3>
+      <h3 id={TIMELINE_ID} class="patterns__timeline" tabIndex={-1}>
+        Timeline: commits over time
+      </h3>
       <p class="muted">Markers under the bars open the commit or pull request on GitHub.</p>
       <div class="panel patterns__panel">
-        <CommitChart series={report.series} markers={report.timeline ?? []} />
+        <CommitChart series={report.series} markers={report.timeline ?? []} event={event} />
       </div>
 
       <h3>Observations</h3>

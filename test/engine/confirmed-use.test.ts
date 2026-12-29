@@ -133,6 +133,13 @@ describe('one confirmed item settles it', () => {
     expectNotConfirmed({ ...deep, commits: deep.commits.slice(0, 500) });
   });
 
+  it('says "built with" for an app builder that signed most commits, not for one commit in a long history', () => {
+    const LOVABLE = 'X-Lovable-Edit-ID: edt-0a1b2c3d-1111-2222-3333-444455556666';
+    const signed = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, commit(i, `Changes\n\n${LOVABLE}`)]));
+    expectConfirmed(scanOf(history(40, signed(30))), 'AI use confirmed: built with Lovable. AI signatures on 30 commits.', '30 of 40 commits have an AI signature.');
+    expectConfirmed(scanOf(history(40, signed(1))), 'AI use confirmed: we found a Lovable signature on 1 commit.', '1 of 40 commits has an AI signature.');
+  });
+
   it('is stored in the scan record without a shape change', () => {
     const record = buildRecord(analyze(scanOf(history(40, { 3: commit(3, `One\n\n${CLAUDE}`) }))), 'standard');
     expect(record?.estimate).toMatchObject({ likelihood: 99, basis: 'confirmed', thin: false, reasons: ['+confirmed'] });

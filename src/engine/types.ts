@@ -650,6 +650,11 @@ export interface Report {
   leads?: Leads;
   /** Markers for the commits-over-time chart, oldest first, each a GitHub link (src/engine/timeline.ts). */
   timeline?: TimelineMarker[];
+  /**
+   * The committedDate of every sampled commit, in scan order. The report page counts commits before
+   * and after an event with these (src/web/report/event-window.ts); nothing else reads them.
+   */
+  commitDates?: string[];
   /** Two separate proof headlines; the UI always says which one it shows and its sample size. */
   headline: {
     commits: Headline;

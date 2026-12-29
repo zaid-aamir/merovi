@@ -69,7 +69,7 @@ describe('Is this right?', () => {
 });
 
 describe('timeline markers on the commits chart', () => {
-  it('draws each marker as a link to GitHub, and lists them all for reading', () => {
+  it('draws each marker as a link to GitHub, and lists them for reading', () => {
     const { series } = sampleReport();
     const first = series.buckets[0]?.start ?? '2026-09-28';
     const markers: TimelineMarker[] = [
@@ -77,12 +77,12 @@ describe('timeline markers on the commits chart', () => {
       { kind: 'proof', date: `${first}T13:00:00Z`, url: 'https://github.com/example-org/widget/commit/2222222', label: 'Commit 2222222: declared AI use' },
     ];
     render(<CommitChart series={series} markers={markers} />);
-    const list = screen.getByRole('list', { name: 'Timeline markers: each opens GitHub' });
+    const list = screen.getByRole('list', { name: 'Timeline markers' });
     const links = within(list).getAllByRole('link');
     expect(links.length).toBeGreaterThanOrEqual(1);
     for (const a of links) expect(a.getAttribute('href')).toMatch(/^https:\/\/github\.com\//);
-    expect(screen.getByText('Show the timeline markers as a list')).toBeInTheDocument();
-    // The list under "Show the timeline markers as a list" has every marker, by date and kind.
+    expect(screen.getByText('Show the other timeline markers as a list')).toBeInTheDocument();
+    // That list has every marker that is not "AI (confirmed)": those have their own list (timeline.test.tsx).
     const all = screen.getAllByRole('link', { name: 'CLAUDE.md added', hidden: true });
     expect(all.length).toBeGreaterThanOrEqual(1);
     for (const a of all) expect(a).toHaveAttribute('href', 'https://github.com/example-org/widget/commit/1111111');
