@@ -13,6 +13,7 @@ import { isGitHubUrl } from '../../engine/github-urls';
 import type { Evidence } from '../../engine/types';
 import { RailNode, type RailNodeKind } from '../ui/graph';
 import { stagger } from '../ui/motion';
+import { DECLARED_TOOL } from '../../engine/types';
 import { formatDate, KIND_LABEL, shortSha, SOURCE_LABEL, TIER_LABEL, toolLabel } from './format';
 
 export interface GitHubLinkProps {
@@ -53,6 +54,17 @@ export function subjectText(e: Evidence): string {
   return ref ? `${ref} ${title}` : title;
 }
 
+/**
+ * The tool, with the model its signature names: "Claude Code (Claude Opus 4.5)", "Codex (GPT-5.2 Codex)",
+ * "Declared by a person (Claude Opus 4.5)". Without a model: the tool alone.
+ */
+export function toolAndModel(e: Pick<Evidence, 'tool' | 'model'>): string {
+  if (!e.model) return toolLabel(e.tool);
+  // A Claude model in a Claude signature is how Claude Code signs its commits.
+  const tool = e.tool === DECLARED_TOOL ? 'Declared by a person' : e.tool === 'Claude' && e.model.startsWith('Claude') ? 'Claude Code' : toolLabel(e.tool);
+  return `${tool} (${e.model})`;
+}
+
 export function countsText(e: Evidence): string {
   if (e.tier === 'C') return 'Internal agent: adds to the estimate';
   const c = e.counts.commit !== null;
@@ -84,7 +96,7 @@ export function EvidenceRow({ e, index = 0 }: EvidenceRowProps) {
       </span>
       <div class="ev__body">
         <p class="ev__what">
-          <span class="tool">{toolLabel(e.tool)}</span> <span class="ev__kind">{KIND_LABEL[e.kind]}</span>{' '}
+          <span class="tool">{toolAndModel(e)}</span> <span class="ev__kind">{KIND_LABEL[e.kind]}</span>{' '}
           {e.squashTrace && (
             <span class="tag tag--mist">
               <RailNode kind="squash" />

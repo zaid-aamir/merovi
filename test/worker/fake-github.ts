@@ -1,5 +1,5 @@
 /**
- * A fake GitHub GraphQL endpoint for Worker tests: answers Merovi's four queries from an
+ * A fake GitHub GraphQL endpoint for Worker tests: answers Merovi's queries from an
  * in-memory repo, with hand-built responses shaped exactly like GitHub's (compact JSON, fields
  * in query order). No network.
  */
@@ -26,6 +26,8 @@ export interface FakeRepo {
   rootFiles: TreeEntry[];
   githubDir: TreeEntry[] | null;
   aiNotesSha?: string | null;
+  /** Git AI notes by path in the notes tree ("<sha>" or "<2 letters>/<the rest>"). */
+  aiNotes?: Record<string, string>;
 }
 
 export interface FakeCall {
@@ -55,6 +57,9 @@ function json(value: unknown, pretty = false, headers: Record<string, string> = 
     headers: { 'content-type': 'application/json', ...headers },
   });
 }
+
+/** Top-level names of a notes tree: a commit sha, or its first two letters when notes are in folders. */
+const noteNames = (notes: Record<string, string>) => [...new Set(Object.keys(notes).map((p) => p.split('/')[0]))].map((name) => ({ name }));
 
 /** Commit node in GraphQL field order; stats only when asked. */
 export function commitOut(c: CommitNode, withStats: boolean): Record<string, unknown> {
@@ -118,7 +123,7 @@ export function fakeGitHub(repo: FakeRepo, opts: FakeOptions = {}) {
                 createdAt: repo.createdAt ?? '2026-01-01T00:00:00Z',
                 pushedAt: repo.pushedAt ?? '2026-11-30T00:00:00Z',
                 defaultBranchRef: branch === null ? null : { name: branch, target },
-                aiNotes: repo.aiNotesSha ? { target: { oid: repo.aiNotesSha } } : null,
+                aiNotes: repo.aiNotesSha ? { target: { oid: repo.aiNotesSha, ...(repo.aiNotes ? { tree: { entries: noteNames(repo.aiNotes) } } : {}) } } : null,
               },
             },
             ...(timedOut ? { errors: [{ message: 'Something went wrong while executing your query. This may be the result of a timeout.' }] } : {}),
@@ -206,6 +211,20 @@ export function fakeGitHub(repo: FakeRepo, opts: FakeOptions = {}) {
           },
           opts.pretty,
         );
+      }
+      case 'MeroviNoteSizes': {
+        const paths = Object.keys(v).filter((k) => /^e\d+$/.test(k));
+        const found = paths.map((k) => {
+          const path = String(v[k]).replace(`${String(repo.aiNotesSha)}:`, '');
+          const text = repo.aiNotes?.[path];
+          return [`n${k.slice(1)}`, text === undefined ? null : { oid: `blob ${path}`, byteSize: text.length }];
+        });
+        return json({ data: { repository: Object.fromEntries(found) as unknown } }, opts.pretty);
+      }
+      case 'MeroviNoteTexts': {
+        const ids = Object.keys(v).filter((k) => /^o\d+$/.test(k));
+        const found = ids.map((k) => [`b${k.slice(1)}`, { text: repo.aiNotes?.[String(v[k]).replace('blob ', '')] ?? null }]);
+        return json({ data: { repository: Object.fromEntries(found) as unknown } }, opts.pretty);
       }
       default:
         return new Response('unknown query', { status: 400 });

@@ -23,6 +23,7 @@ import type { TimelineMarker } from './timeline';
  *   + 5 commit pages (+1 retry without stats for a small repo's page that errors)
  *   + 2 PR list pages + 1 root commit stats + 2 config-file history calls
  *   + ceil(200 / prCommitsBatch) = 20 batches of PR own commits   =>  31 calls (33 with retries) <= 40.
+ *   Only in repos with Git AI notes (refs/notes/ai): + 2 note calls   =>  33 calls (35 with retries).
  * The Worker must stop at githubCalls even if a future change adds calls (set limits.hit.budget).
  */
 export const SCAN_CAPS = {
@@ -40,6 +41,11 @@ export const SCAN_CAPS = {
   prCommitsBatch: 10,
   /** AI config files whose first-added date is looked up (2 calls for all of them). */
   configHistory: 6,
+  /** Newest commits whose Git AI note is looked up, in repos that have refs/notes/ai (2 calls for all). */
+  aiNotes: 100,
+  /** Git AI notes bigger than this are skipped (old ones hold whole chat logs), and the total read. */
+  aiNoteBytes: 32_768,
+  aiNotesBytes: 400_000,
   /** GitHub page size for history and PR lists (GraphQL maximum). */
   pageSize: 100,
   /** Never use more GitHub calls than this for one scan (Cloudflare allows 50 subrequests). */
@@ -134,6 +140,12 @@ export interface ScanData {
    * most 20: the repo uses an AI tool but keeps its config out of git. Absent in older scans.
    */
   gitignoreAi?: string[];
+  /**
+   * Git AI notes (refs/notes/ai) of the newest commits, for repos that have them: blobs["b<i>"] is the
+   * note of commit shas[i], as GitHub sent it. Read by src/engine/ai-notes.ts. Absent: the repo has none,
+   * they could not be read, or the scan is older than December 2026.
+   */
+  aiNotes?: AiNotesData | null;
   /** Latest default-branch commits, newest first, at most SCAN_CAPS.commits. */
   commits: CommitNode[];
   /**
@@ -307,10 +319,17 @@ export interface RepoInfo {
   /** Last push to any branch. */
   pushedAt: string | null;
   /**
-   * Present if `refs/notes/ai` (Git AI notes) exists: the notes commit sha.
-   * Reserved for line-level attribution later; currently only shown as a repo-level note.
+   * Present if `refs/notes/ai` (Git AI notes) exists: the notes commit sha. The notes of the
+   * newest commits are in ScanData.aiNotes.
    */
   aiNotesRef?: { sha: string } | null;
+}
+
+export interface AiNotesData {
+  shas: string[];
+  /** Where each note is in the notes tree ("<sha>" or "<2 letters>/<the rest>"), for its GitHub link. */
+  paths: string[];
+  blobs: Record<string, { text?: string | null } | null>;
 }
 
 /** The first commit that added an AI config file. */
@@ -741,6 +760,10 @@ export type EvidenceKind =
   | 'commit-committer'
   /** "Generated with [Claude Code]" style footer, or "aider: " prefix. */
   | 'generated-footer'
+  /** First commit message or edit id that an AI app builder writes (Lovable, ...). */
+  | 'builder-commit'
+  /** A Git AI note (refs/notes/ai) saying which lines of the commit an AI session wrote. */
+  | 'ai-note'
   /** Agent session link (claude.ai/code, chatgpt.com/codex/tasks, app.devin.ai/sessions, ...). */
   | 'session-link'
   /** PR opened by an AI bot account (claude[bot], devin-ai-integration[bot], ...). */
@@ -860,6 +883,8 @@ export interface Evidence {
   squashTrace: boolean;
   /** ISO date of the commit (committedDate) or PR (mergedAt); for a config file the date it was first added (null if unknown). */
   date: string | null;
+  /** The AI model the signature names, normalised for display ("Claude Opus 4.5"). Absent when none is named. */
+  model?: string;
 }
 
 export interface ToolCount {

@@ -65,9 +65,9 @@ export const SCAN_CACHE = {
   maxBytes: 5_000_000,
 } as const;
 
-/** "scan:v<SCAN_SCHEMA_VERSION>r2:<canonical owner/name, lowercase>" (r2: + .gitignore lines, template, removed config files). */
+/** "scan:v<SCAN_SCHEMA_VERSION>r3:<canonical owner/name, lowercase>" (r2: + .gitignore lines, template, removed config files; r3: + Git AI notes). */
 export function scanCacheKey(nameWithOwner: string): string {
-  return `scan:v${String(SCAN_SCHEMA_VERSION)}r2:${nameWithOwner.toLowerCase()}`;
+  return `scan:v${String(SCAN_SCHEMA_VERSION)}r3:${nameWithOwner.toLowerCase()}`;
 }
 
 /**

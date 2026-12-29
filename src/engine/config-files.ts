@@ -1,6 +1,6 @@
 /**
  * AI tool config files at HEAD (CLAUDE.md, AGENTS.md, .cursor/, .cursorrules,
- * .github/copilot-instructions.md). They become Report.repoEvidence: tier A, shown with a link,
+ * .github/copilot-instructions.md) and what AI app builders leave in a project (.lovable/, .bolt/, replit.md). They become Report.repoEvidence: tier A, shown with a link,
  * and NEVER counted in a percentage (a config file says a tool is set up, not which commits it
  * wrote). Pure: ES lib only.
  */
@@ -19,6 +19,8 @@ interface ConfigFileRule {
   /** Entry name inside that listing (exact, case-sensitive like git). */
   name: string;
   type: 'blob' | 'tree';
+  /** false: the Worker does not look for a deleted one in the history (each path makes that call bigger). */
+  findDeleted?: false;
 }
 
 /** In display order. */
@@ -38,6 +40,15 @@ export const CONFIG_FILE_RULES: readonly ConfigFileRule[] = [
     name: 'copilot-instructions.md',
     type: 'blob',
   },
+  // AI app builders. The folder shows the builder was set up, not that it wrote the code (a copied template
+  // has it too): its commits are what counts, see detectors.ts. ".replit" is not listed: every Replit
+  // project has one, with or without its Agent. Examples:
+  //   https://github.com/VibiumDev/record-player/blob/085d572e9637a5f71b81ae18d277d65f0a1467df/.lovable/plan.md
+  //   https://github.com/alexcj10/Quillon/blob/0a0d3f6cc7ca14e33dba38d1d5cd9d0e1c8fbc70/.bolt/config.json
+  //   https://github.com/bmosoluciones/now-lms/blob/53dcb60097bc95eed047d5de1d0f12ed0d60a784/replit.md
+  { tool: 'Lovable', path: '.lovable', dir: 'root', name: '.lovable', type: 'tree', findDeleted: false },
+  { tool: 'Bolt', path: '.bolt', dir: 'root', name: '.bolt', type: 'tree', findDeleted: false },
+  { tool: 'Replit', path: 'replit.md', dir: 'root', name: 'replit.md', type: 'blob', findDeleted: false },
 ];
 
 /** An HTML-id-safe id for a repo file item: "file-github-copilot-instructions-md". */

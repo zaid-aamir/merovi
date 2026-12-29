@@ -6,7 +6,8 @@
  * responses (repo meta, the root commit) and malformed pages (the fallback) are parsed.
  *
  * Call budget (worst case, see SCAN_CAPS): meta (+1 retry) + 5 commit pages (+1 stats retry for
- * a small repo) + 2 PR pages + 1 root commit + 20 PR-commit batches + 2 config-file dates = 33 <= 40. A hard counter
+ * a small repo) + 2 PR pages + 1 root commit + 20 PR-commit batches + 2 config-file dates = 33, + 2 for
+ * Git AI notes in the few repos that have them = 35 <= 40. A hard counter
  * refuses call number 41 whatever happens (limits.hit.budget).
  *
  * Every value sent to GitHub (owner, name, branch, sha, cursors, ids, page sizes) is a GraphQL
@@ -19,6 +20,7 @@ import {
   SCAN_SCHEMA_VERSION,
   type ApiError,
   type ApiErrorCode,
+  type CommitNode,
   type ConfigHistoryEntry,
   type RepoInfo,
   type ScanLimits,
@@ -80,7 +82,7 @@ export const QUERIES = {
         }
       }
     }
-    aiNotes: ref(qualifiedName: $notesRef) { target { oid } }
+    aiNotes: ref(qualifiedName: $notesRef) { target { oid ... on Commit { tree { entries { name } } } } }
   }
 }`,
   commits: `query MeroviCommits($owner: String!, $name: String!, $head: GitObjectID!, $first: Int!, $after: String, $withStats: Boolean!) {
@@ -440,6 +442,8 @@ export interface Meta {
   githubDir: TreeEntry[] | null;
   /** .gitignore lines that hide AI tool files (at most 20), [] when none or no .gitignore. */
   gitignoreAi: string[];
+  /** Top-level names in the Git AI notes tree: commit shas, or their first two letters. [] without notes. */
+  aiNoteNames: string[];
   totalUnknown: boolean;
 }
 
@@ -484,7 +488,7 @@ interface MetaJson {
           gitignore?: { object?: { text?: string | null } | null } | null;
         } | null;
       } | null;
-      aiNotes: { target: { oid: string } | null } | null;
+      aiNotes: { target: { oid: string; tree?: { entries?: Array<{ name: string }> | null } } | null } | null;
     } | null;
   } | null;
   errors?: Array<{ type?: string }>;
@@ -540,6 +544,7 @@ async function metaOnce(client: Client, owner: string, name: string, withTotal: 
       rootFiles: entries(target.tree?.entries),
       githubDir: target.githubDir?.object ? (entries(target.githubDir.object.entries) ?? []) : [],
       gitignoreAi: gitignoreAiLines(target.gitignore?.object?.text),
+      aiNoteNames: (repo.aiNotes?.target?.tree?.entries ?? []).map((e) => e.name),
       totalUnknown: totalCommits === null,
       repo: {
         owner: repo.owner.login,
@@ -780,7 +785,7 @@ export async function scanWithMeta(session: ScanSession, meta: Meta): Promise<Sc
    */
   async function configHistoryTask(): Promise<ConfigHistoryEntry[] | null> {
     const present = configFilePaths({ rootFiles: meta.rootFiles ?? [], githubDir: meta.githubDir ?? [] }).slice(0, SCAN_CAPS.configHistory);
-    const absent = CONFIG_FILE_RULES.map((r) => r.path).filter((p) => !present.includes(p));
+    const absent = CONFIG_FILE_RULES.filter((r) => r.findDeleted !== false && !present.includes(r.path)).map((r) => r.path);
     if (meta.rootFiles === null) return guarded(() => fetchConfigHistory(client, repo.owner, repo.name, meta.headSha, present, []), null);
     return guarded(() => fetchConfigHistory(client, repo.owner, repo.name, meta.headSha, present, absent), null);
   }
@@ -826,6 +831,14 @@ export async function scanWithMeta(session: ScanSession, meta: Meta): Promise<Sc
     for (let i = 0; i < ordered.length; i += SCAN_CAPS.prCommitsBatch) {
       batches.push(ordered.slice(i, i + SCAN_CAPS.prCommitsBatch));
     }
+    const notesPromise = guarded(
+      () => fetchAiNotes(client, meta, readShas(commitPages[0]?.content ?? '')),
+      { ok: true, json: null },
+    ).catch((e: unknown) => {
+      if (e instanceof ScanAbort) throw e;
+      return { ok: false, json: null };
+    });
+    notesPromise.catch(() => undefined); // awaited below; a rejection before that is not "unhandled"
     const batchPages = sizeCapped
       ? []
       : await mapLimit(batches, 6, (batch) =>
@@ -858,6 +871,10 @@ export async function scanWithMeta(session: ScanSession, meta: Meta): Promise<Sc
     hit.commitsPerPr = capped;
     if (prs.some((p) => !seenPrs.has(p.number))) warnings.add('pr_commits_partial');
 
+    const notes = await notesPromise;
+    if (!notes.ok) transient = true;
+    const aiNotes = notes.json !== null && fits(encoder.encode(notes.json).length) ? notes.json : null;
+
     let root = await rootPromise;
     if (small && !hit.commits && !warnings.has('stats_unavailable')) {
       root = rootFromContent(commitPages[commitPages.length - 1]?.content ?? '');
@@ -885,6 +902,7 @@ export async function scanWithMeta(session: ScanSession, meta: Meta): Promise<Sc
     };
     const body =
       buildHead(meta, configHistory) + // again: repo.totalMergedPrs is known only now
+      (aiNotes === null ? '' : `"aiNotes":${aiNotes},`) +
       `"commits":[${join(commitPages.map((p) => p.content))}],` +
       `"rootCommit":${root ?? 'null'},` +
       `"prs":[${join(keptPrPages.map((p) => p.content))}],` +
@@ -996,6 +1014,95 @@ async function fetchConfigHistory(
     const e = out.get(p);
     return e && (!isAbsent.has(p) || e.removed) ? [e] : [];
   });
+}
+
+/* ======================================================================================
+ * Git AI notes (refs/notes/ai): which lines an AI session wrote, per commit
+ * ==================================================================================== */
+
+const SHA_RE = /\{"sha":"([0-9a-f]{40})"/g;
+
+/** The commit shas of a commit page's raw text, in order (at most SCAN_CAPS.aiNotes). */
+export function readShas(content: string): CommitNode['sha'][] {
+  const out: string[] = [];
+  for (const m of content.matchAll(SHA_RE)) {
+    out.push(m[1] ?? '');
+    if (out.length >= SCAN_CAPS.aiNotes) break;
+  }
+  return out;
+}
+
+/** `n` objects of one repo in one call. Paths and ids are variables; the text only holds alias numbers. */
+export function noteSizesQuery(n: number): string {
+  const ids = Array.from({ length: n }, (_, i) => String(i));
+  return `query MeroviNoteSizes($owner: String!, $name: String!, ${ids.map((i) => `$e${i}: String!`).join(', ')}) { repository(owner: $owner, name: $name) { ${ids
+    .map((i) => `n${i}: object(expression: $e${i}) { ... on Blob { oid byteSize } }`)
+    .join(' ')} } }`;
+}
+export function noteTextsQuery(n: number): string {
+  const ids = Array.from({ length: n }, (_, i) => String(i));
+  return `query MeroviNoteTexts($owner: String!, $name: String!, ${ids.map((i) => `$o${i}: GitObjectID!`).join(', ')}) { repository(owner: $owner, name: $name) { ${ids
+    .map((i) => `b${i}: object(oid: $o${i}) { ... on Blob { text } }`)
+    .join(' ')} } }`;
+}
+
+/**
+ * The Git AI notes of the newest commits, as AiNotesData JSON text. Costs nothing in a repo without
+ * refs/notes/ai (the meta call already says so), else 2 calls of 1 point: find the notes and their
+ * sizes, then read the small ones. git keeps a note at "<sha>", or at "<2 letters>/<the rest>" once
+ * there are many; the top-level names from the meta call say which, and which commits cannot have one.
+ */
+async function fetchAiNotes(client: Client, meta: Meta, shas: readonly string[]): Promise<{ ok: boolean; json: string | null }> {
+  const ref = meta.repo.aiNotesRef?.sha;
+  const names = new Set(meta.aiNoteNames);
+  if (!ref || names.size === 0) return { ok: true, json: null };
+  const vars = { owner: meta.repo.owner, name: meta.repo.name };
+  const found = shas.flatMap((sha) => {
+    if (names.has(sha)) return [{ sha, path: sha }];
+    return names.has(sha.slice(0, 2)) ? [{ sha, path: `${sha.slice(0, 2)}/${sha.slice(2)}` }] : [];
+  });
+  if (found.length === 0) return { ok: true, json: null };
+
+  const sizes = await client.call(noteSizesQuery(found.length), {
+    ...vars,
+    ...Object.fromEntries(found.map((f, i) => [`e${String(i)}`, `${ref}:${f.path}`])),
+  });
+  if (!sizes.ok) return { ok: false, json: null };
+  const parsed = JSON.parse(decoder.decode(sizes.bytes)) as { data?: { repository?: Record<string, { oid?: string; byteSize?: number } | null> | null } };
+  client.checkGraphqlErrors(parsed, sizes.headers);
+  let total = 0;
+  const wanted = found.flatMap((f, i) => {
+    const b = parsed.data?.repository?.[`n${String(i)}`];
+    if (!b?.oid || b.byteSize === undefined || b.byteSize > SCAN_CAPS.aiNoteBytes || total + b.byteSize > SCAN_CAPS.aiNotesBytes) return [];
+    total += b.byteSize;
+    return [{ sha: f.sha, path: f.path, oid: b.oid }];
+  });
+  if (wanted.length === 0) return { ok: true, json: null };
+
+  const texts = await client.call(noteTextsQuery(wanted.length), {
+    ...vars,
+    ...Object.fromEntries(wanted.map((w, i) => [`o${String(i)}`, w.oid])),
+  });
+  if (!texts.ok) return { ok: false, json: null };
+  const blobs = noteBlobs(decoder.decode(texts.bytes));
+  if (blobs === null) {
+    client.checkGraphqlErrors(JSON.parse(decoder.decode(texts.bytes)), texts.headers);
+    return { ok: false, json: null };
+  }
+  return { ok: true, json: `{"shas":${JSON.stringify(wanted.map((w) => w.sha))},"paths":${JSON.stringify(wanted.map((w) => w.path))},"blobs":${blobs}}` };
+}
+
+const NOTES_START = '{"data":{"repository":{"b0":';
+
+/** Cut the `{"b0":{"text":…},…}` object out of the answer without parsing it; parse only if it looks different. */
+function noteBlobs(raw: string): string | null {
+  const text = raw.trimEnd();
+  // As in trySplice: inside a JSON string these quotes would be escaped, so here they mean extra top-level keys.
+  if (text.startsWith(NOTES_START) && text.endsWith('}}}}') && !text.includes('"errors":') && !text.includes('"extensions":')) {
+    return text.slice(NOTES_START.length - '{"b0":'.length, -2);
+  }
+  const repo = (JSON.parse(text) as { data?: { repository?: unknown } | null }).data?.repository;
+  return repo && typeof repo === 'object' ? JSON.stringify(repo) : null;
 }
 
 /* ======================================================================================

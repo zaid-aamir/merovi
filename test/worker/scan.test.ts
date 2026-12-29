@@ -287,3 +287,47 @@ describe('GET /api/scan route', () => {
     expect(JSON.stringify(body)).not.toContain(TOKEN);
   });
 });
+
+describe('Git AI notes (refs/notes/ai)', () => {
+  /** A note as Git AI writes it: https://github.com/shortdiv/caniuse-agents/blob/b550c41befcefe31ebd0e7f090b8563db383ddbb/b8f3b065bf20a015e1415a1eaa13771e6c1a2d6a */
+  const note = (model: string) =>
+    `src/app.ts\n  s_a2fa1392001d74::t_fdef8fb715865e 9-12\n---\n${JSON.stringify({ sessions: { s_a2fa1392001d74: { agent_id: { tool: 'claude', model } } } })}`;
+  const sha = (n: number) => `c${String(n).padStart(39, '0')}`;
+  const noted = (aiNotes: Record<string, string>): FakeRepo => ({
+    ...bigRepo({ commits: 5, total: 5, prs: 0, perPr: 0 }),
+    aiNotesSha: 'e'.repeat(40),
+    aiNotes,
+  });
+  const noteCalls = (gh: { calls: Array<{ op: string }> }) => gh.calls.filter((c) => c.op.startsWith('MeroviNote')).length;
+
+  it('reads the notes of the newest commits in 2 extra calls, wherever git keeps them', async () => {
+    const folder = `${sha(4).slice(0, 2)}/${sha(4).slice(2)}`;
+    for (const pretty of [false, true]) {
+      const { gh, result } = await scan(noted({ [sha(5)]: note('claude-opus-5-6'), [folder]: note('claude-sonnet-5-5') }), 'big-org', 'big', { pretty });
+      const out = parse(result);
+      expect(noteCalls(gh)).toBe(2);
+      expect(out.aiNotes?.shas).toEqual([sha(5), sha(4)]);
+      expect(out.aiNotes?.paths).toEqual([sha(5), folder]);
+      expect(out.aiNotes?.blobs.b1?.text).toBe(note('claude-sonnet-5-5'));
+    }
+  });
+
+  it('makes no extra call in a repo without notes, or with none for these commits', async () => {
+    const none = await scan(bigRepo({ commits: 5, total: 5, prs: 0, perPr: 0 }), 'big-org', 'big');
+    expect(noteCalls(none.gh)).toBe(0);
+    expect('aiNotes' in parse(none.result)).toBe(false);
+    const other = await scan(noted({ ['d'.repeat(40)]: note('claude-opus-5-6') }), 'big-org', 'big');
+    expect(noteCalls(other.gh)).toBe(0);
+  });
+
+  it('skips a huge note, and a failed read never breaks the scan or gets cached', async () => {
+    const huge = await scan(noted({ [sha(5)]: note('x'.repeat(SCAN_CAPS.aiNoteBytes)) }), 'big-org', 'big');
+    expect(noteCalls(huge.gh)).toBe(1);
+    expect(parse(huge.result).aiNotes).toBeUndefined();
+    const failed = await scan(noted({ [sha(5)]: note('claude-opus-5-6') }), 'big-org', 'big', {
+      override: (call) => (call.op === 'MeroviNoteTexts' ? new Response('no', { status: 400 }) : null),
+    });
+    expect(parse(failed.result).commits).toHaveLength(5);
+    expect(failed.result.ok && failed.result.cacheable).toBe(false);
+  });
+});

@@ -197,6 +197,8 @@ export const KIND_LABEL: Record<EvidenceKind, string> = {
   'commit-author': 'AI commit author',
   'commit-committer': 'AI committer',
   'generated-footer': '"Generated with" footer',
+  'builder-commit': 'Written by an AI app builder',
+  'ai-note': 'Git AI note',
   'session-link': 'AI agent session link',
   'pr-author': 'Pull request opened by an AI agent',
   'config-file': 'AI tool config file',
