@@ -1185,7 +1185,7 @@ ${[...test.map((r) => repoLine(afterScores.find((x) => x.r.name === r.name) ?? n
   const old = existsSync('docs/estimate-validation.md') ? readFileSync('docs/estimate-validation.md', 'utf8') : '';
   const kept = /<!-- depth-check:start -->[\s\S]*<!-- depth-check:end -->/.exec(old)?.[0];
   // ...and the round 2 section at the top (scripts/estimate/repo-level.ts writes it).
-  const round2 = /<!-- round2:start -->[\s\S]*<!-- round2:end -->/.exec(old)?.[0];
+  const round2 = /(?:<!-- round3:start -->[\s\S]*<!-- round3:end -->\s*)?<!-- round2:start -->[\s\S]*<!-- round2:end -->/.exec(old)?.[0];
   const at = doc.indexOf('## Headline');
   if (round2) doc = at >= 0 ? `${doc.slice(0, at)}${round2}\n\n${doc.slice(at)}` : `${round2}\n\n${doc}`;
   writeFileSync('docs/estimate-validation.md', kept ? `${doc.trimEnd()}

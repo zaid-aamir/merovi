@@ -170,7 +170,8 @@ async function main(): Promise<void> {
 Five real repos, each scanned fresh (empty cache) at every depth through the real Worker routes and the
 browser's loading code, then analysed with the shipped models. Points = GitHub GraphQL points (the token has
 5,000 an hour); the code check also uses 12 REST requests (a separate 5,000 an hour). Since round 2 the
-estimate reads only the newest 500 commits / 200 PRs at every depth, so it should not change with depth.
+patterns likelihood reads only the newest 500 commits / 200 PRs at every depth, so it should not change with depth.
+Since round 3 a signature found only by a deeper scan still confirms AI use (99%).
 
 | Depth | Mean time | Mean commits read | Mean GraphQL points | REST requests | Scans like this per hour on one token |
 |---|---|---|---|---|---|
