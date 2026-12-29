@@ -19,12 +19,12 @@ const STEPS = [
     text: "Any public GitHub repo works. Type owner/name or paste the full link. You don't need an account.",
   },
   {
-    title: 'We read the patterns',
-    text: 'Merovi reads up to 500 commits and 200 merged pull requests: their timing, bursts, sizes, message style and pull request templates.',
+    title: 'We read the history',
+    text: 'Merovi looks for AI signatures and declarations in up to 500 commits and 200 merged pull requests, and measures their patterns: timing, sizes and message style.',
   },
   {
-    title: 'Get the AI likelihood, with proof',
-    text: 'One number, how likely the repo was built with AI, and what moved it, plus every AI signature found, each linked to GitHub.',
+    title: 'See if AI was used, with proof',
+    text: 'One signature is enough: AI use confirmed, each one linked to GitHub. None found? You get what the patterns suggest instead.',
   },
 ] as const;
 
@@ -32,7 +32,7 @@ const STEPS = [
  * Home page: the headline, one search box, example repos, the branch drawing and "How it works".
  * The pieces rise in one after another on load (class "rise" with a stagger index).
  */
-/** Share of AI-heavy test repos the likelihood caught (50% or more), as a whole percent. */
+/** Share of AI-heavy test repos the patterns alone caught (50% or more, signatures hidden), as a whole percent. */
 const caught = MODEL.heldOut ? Math.round(MODEL.heldOut.aiCaught * 100) : null;
 
 /** The home page's "Scan settings": remembered on this device; the report page reads them. */
@@ -56,11 +56,11 @@ export function HomePage() {
       <div class="hero wrap">
         <div class="hero__copy">
           <h1 class="hero__title rise" style={stagger(0)}>
-            Was this repo built with AI?
+            Was AI used to build this repo?
           </h1>
           <p class="hero__lead lead rise" style={stagger(1)}>
-            Paste a public GitHub repo. Get its AI likelihood: how likely it was built with AI, from patterns across
-            hundreds of commits and pull requests, with the reasons and every piece of proof.
+            Merovi checks whether a team&apos;s AI disclosure matches its history. Proof you can click, not a guess. Paste
+            a public GitHub repo to start.
           </p>
 
           <div class="hero__search rise" style={stagger(2)}>
@@ -106,7 +106,7 @@ export function HomePage() {
         <p class="steps__limit rise" style={stagger(5 + STEPS.length)}>
           {caught !== null && (
             <>
-              <a href={ACCURACY_HREF}>Caught {caught}% of AI-built test repos</a>
+              <a href={ACCURACY_HREF}>Patterns alone caught {caught}% of AI-heavy test repos</a>
               <span aria-hidden="true"> · </span>
             </>
           )}

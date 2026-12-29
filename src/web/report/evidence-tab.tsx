@@ -113,7 +113,8 @@ function ConfigFilesSection({ files }: { files: Evidence[] }) {
       ) : (
         <>
           <p class="files__text">
-            These set up AI tools for this repo, and they raise the AI likelihood a little. Files that were added and
+            These set up AI tools for this repo. They don&apos;t confirm that AI was used, so without an AI signature
+            they raise the AI likelihood a little. Files that were added and
             later deleted, and <code>.gitignore</code> lines that keep AI tool files out of git, count the same way.
           </p>
           <ul class="files__list">

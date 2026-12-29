@@ -18,8 +18,8 @@ export function PatternsTab({ report }: { report: Report }) {
         Patterns
       </h2>
       <p class="note tabnote">
-        <strong>Patterns drive the AI likelihood.</strong> These are the signals the AI estimate reads, next to the proof
-        above.
+        <strong>Patterns drive the AI likelihood when no AI signature is found.</strong> A signature settles it on its own.
+        These are the signals the AI estimate reads.
       </p>
 
       <h3>Timeline: commits over time</h3>

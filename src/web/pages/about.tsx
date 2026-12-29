@@ -79,15 +79,16 @@ export function AboutPage() {
       title="About Merovi"
       lead={
         <>
-          Merovi tells you how likely it is that a public GitHub repo was <strong>built with AI</strong>, and shows every
-          piece of proof it found.
+          Merovi checks whether a team&apos;s AI disclosure <strong>matches its history</strong>. Proof you can click, not a
+          guess.
         </>
       }
       sections={SECTIONS}
     >
       <p>
-        Every report leads with one number, the AI likelihood, and the signals that moved it most. Under it is the
-        proof: each AI signature or declaration found, linked to the commit, pull request or file on GitHub.
+        It is made for hackathon and competition judges, and for anyone who wants to know: was AI used to build this repo,
+        and where? Every report leads with one number, the AI likelihood, and what it rests on. Under it is the proof: each
+        AI signature or declaration found, linked to the commit, pull request or file on GitHub.
       </p>
 
       <h2 id="how-it-works">How it works</h2>
@@ -133,19 +134,32 @@ export function AboutPage() {
 
       <h2 id="estimate">The AI likelihood</h2>
       <p>
-        The big number on a report is the <strong>AI likelihood</strong>: how likely it is that the repo was built with
-        substantial help from AI. It is a chance, not a share of the code: 72% means that out of many repos that look
-        like this one, about 72 in 100 were built with a lot of AI help. It is checked against real repos (see
-        &quot;How it was tuned&quot;), so the number means what it says.
+        The big number on a report is the <strong>AI likelihood</strong>. What it rests on depends on one thing: did the
+        scan find an AI signature or a declaration?
+      </p>
+      <h3>Found: AI use confirmed</h3>
+      <p>
+        One is enough. If a single commit or merged pull request carries an AI tool&apos;s signature, or someone declared
+        that AI was used, then AI was used. The likelihood is <strong>99%</strong> and the report says what was found, for
+        example &quot;AI use confirmed: we found a Claude signature on 1 commit.&quot; It is never 100%, in case a
+        detection is wrong: open the link and check.
       </p>
       <p>
-        Under it, &quot;What moved it&quot; lists the 3 to 5 signals that moved it most, each marked up (towards AI) or
-        down (towards human work). When a repo has very little history (under 30 commits), one line says so: the
-        number is still shown, but there was not much to read. A low likelihood does not show that a person wrote the
-        code; it means the patterns did not point to AI.
+        99% is about whether AI was used, not how much. How much is a line of its own, such as &quot;1 of 500 commits has
+        an AI signature&quot;.
       </p>
-      <p>It combines two kinds of signal.</p>
-      <h3>Patterns in how the code arrived</h3>
+      <h3>Not found: what the patterns suggest</h3>
+      <p>
+        No signature means no evidence, and nothing more: many AI tools leave no trace. The number then answers a narrower
+        question, from patterns: how likely it is that the repo was built with <strong>heavy AI help</strong>, meaning AI
+        had a hand in {pct(ESTIMATE_SHARE)} or more of its commits or pull requests. It is a chance, not a share of the
+        code. A low number does not show that a person wrote the code; it means the patterns did not point to AI.
+      </p>
+      <p>
+        &quot;What moved it&quot; lists the 3 to 5 signals that moved it most, each marked up (towards AI) or down (towards
+        human work). When a repo has very little history (under 30 commits), one line says so: the number is still shown,
+        but there was not much to read.
+      </p>
       <p>Merovi measures how the repo&apos;s commits and pull requests look, across hundreds of them:</p>
       <ul>
         <li>
@@ -164,13 +178,11 @@ export function AboutPage() {
         declared AI were part of its lessons, so a big team&apos;s style does not read as AI, and signals that turned out
         to measure team size or project age are switched off.
       </p>
-      <h3>Signatures and declarations</h3>
+      <h3>Hints that confirm nothing</h3>
       <p>
-        When {pct(ESTIMATE_SHARE)} or more of the commits or merged pull requests carry an AI tool&apos;s signature or a
-        declaration, the likelihood is <strong>99%</strong> straight away. Smaller amounts of declared AI use,
-        internal agents and pull requests from agent-named branches (like <code>claude/…</code> or <code>codex/…</code>)
-        raise the chance by set amounts. AI tool config files such as <code>CLAUDE.md</code> add only a little: most big
-        projects have one now, and it shows AI tools are allowed, not how much they are used. The same small push
+        Some things point to AI tools without showing that they were used here. They raise the number by set amounts:
+        internal agents we cannot verify, pull requests from agent-named branches (like <code>claude/…</code> or{' '}
+        <code>codex/…</code>), and, only a little, AI tool config files such as <code>CLAUDE.md</code>. The same small push
         comes from such a file that was added and later deleted, or a <code>.gitignore</code> line that keeps AI tool
         files out of git.
       </p>
@@ -181,17 +193,20 @@ export function AboutPage() {
       </p>
       {MODEL.lowProofCap && (
         <p>
-          When under {pct(LOW_PROOF.share)} of the commits and pull requests carry AI signatures, a likelihood from
-          patterns alone stops at <strong>{pct(LOW_PROOF.chance)}</strong>.
+          Without a signature the number stops at <strong>{pct(LOW_PROOF.chance)}</strong>, unless{' '}
+          {pct(LOW_PROOF.branchShare)} or more of the merged pull requests come from agent-named branches.
         </p>
       )}
-      <p>The same repo always gets the same result, whatever scan depth you choose.</p>
+      <p>
+        The patterns give the same number whatever scan depth you choose. A deeper scan reads more history, so it can find
+        a signature that a standard scan did not reach.
+      </p>
 
       <h2 id="estimate-accuracy">How it was tuned</h2>
       {tuned ? (
         <>
           <p>
-            The model was tuned on {MODEL.trainRepos + MODEL.testRepos} real GitHub repos: well-known projects from before
+            This part is about the pattern number, shown when no signature is found. The model was tuned on {MODEL.trainRepos + MODEL.testRepos} real GitHub repos: well-known projects from before
             AI coding tools, active modern projects with little declared AI use, recent repos where much of the work
             carries AI signatures, and repos in between. A quarter of them were set aside, together with 50 big,
             well-known repos, and never used for tuning.
@@ -199,14 +214,17 @@ export function AboutPage() {
           {MODEL.heldOut ? (
             <>
               <p class="article__stat">
-                On those {MODEL.testRepos} test repos, judged on patterns alone, an AI likelihood of 50% or more caught{' '}
-                <strong>{pct(MODEL.heldOut.aiCaught)}</strong> of the repos built mostly with AI.
+                On those {MODEL.testRepos} test repos, with every signature hidden, an AI likelihood of 50% or more caught{' '}
+                <strong>{pct(MODEL.heldOut.aiCaught)}</strong> of the repos with heavy AI help.
               </p>
               <p>
                 The cost: it also reached 50% for {pct(MODEL.heldOut.modernFlagged)} of active modern projects with little
                 declared AI use, and for {pct(MODEL.heldOut.mixedFlagged)} of repos with some. It never did for projects
-                from before AI coding tools. That is why the reasons and the proof sit under the number: read them
-                together.
+                from before AI coding tools. That is why the reasons sit under the number: read them together.
+              </p>
+              <p>
+                We also tried to make this number answer &quot;was AI used at all?&quot;. It did not pass our own checks, so we
+                left it out: among repos without a signature, it could not reliably pick out the ones that hint at AI.
               </p>
             </>
           ) : (
@@ -228,7 +246,7 @@ export function AboutPage() {
       )}
 
       <h2 id="what-counts">The proof</h2>
-      <p>Every piece of proof gets a tier. Tiers A and B make up the declared-AI numbers.</p>
+      <p>Every piece of proof gets a tier. One item of tier A or B confirms AI use.</p>
       <dl class="tiers">
         <div class="tiers__item">
           <dt class="tiers__term">
@@ -284,16 +302,16 @@ export function AboutPage() {
           </dt>
           <dd class="tiers__text">
             <p>
-              Names that some organisations use for their own internal agents. They are listed under Patterns and raise
-              the estimate.
+              Names that some organisations use for their own internal agents. We cannot verify them, so
+              they confirm nothing: they are listed under Patterns and raise the estimate.
             </p>
           </dd>
         </div>
       </dl>
       <p>
         AI tool config files such as <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursor/</code>,{' '}
-        <code>.cursorrules</code> or <code>.github/copilot-instructions.md</code> are listed with the proof and raise the
-        estimate. AI code review bots (which write summaries into pull requests) are review, not authorship, so their
+        <code>.cursorrules</code> or <code>.github/copilot-instructions.md</code> are listed with the proof but
+        confirm nothing: they raise the estimate a little. AI code review bots (which write summaries into pull requests) are review, not authorship, so their
         text is ignored.
       </p>
       <p>

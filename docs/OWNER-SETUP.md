@@ -199,6 +199,12 @@ Now you can close the GitHub token page. The token lives in `.dev.vars` and in C
 
 To update the live site later, run `npm run deploy` again.
 
+**What you should see (from December 2026 on).** `facebook/react` shows **99%** and "AI use confirmed: …": one AI
+signature or declaration anywhere in the scan is enough. A repo without any (for example `rust-lang/rust`) says "No AI
+signature found" and shows what the patterns suggest, 69% at most for most repos. README badges say
+"AI used (confirmed)" or "AI likelihood X%". After a deploy, badges already shown on GitHub can take a while to change,
+because shields.io and GitHub keep their own copies for a time. You don't need to clear anything.
+
 **About the per-visitor scan limits.** Cloudflare Pages does not support the "Rate Limiting" feature
 that the old Worker setup used, so it is no longer in `wrangler.jsonc`. You do not need to do anything:
 the site uses its built-in fallback with the same numbers (10 scans a minute per visitor, 3 of them fresh).

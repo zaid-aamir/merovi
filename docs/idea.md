@@ -1,5 +1,11 @@
 # Provably
 
+> **Update, 2026-12-29 (round 3): one signature settles it.** Merovi is for hackathon and competition judges and
+> hobbyists: "Was AI used to build this repo, and where?" Any AI signature or declaration = "AI use confirmed", 99%,
+> with how much of the history carries it on its own line. No signature = no evidence: the likelihood is then the chance of
+> heavy AI help, from patterns, 69% at most (unless many pull requests come from agent branches). The pitch: "Checks whether
+> a team's AI disclosure matches its history. Proof you can click, not a guess."
+>
 > **Update, 2026-12-10 (round 2): the main result is one number, the AI likelihood.** Each report leads with
 > "AI likelihood: X%" (the calibrated chance that the repo was built with substantial AI help), the reasons that
 > moved it up and down, then "Proof we found" (`src/engine/estimate.ts`, tuning results in

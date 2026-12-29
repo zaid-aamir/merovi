@@ -100,25 +100,25 @@ a name in a credit, and a commit on a line). Level at rest; it tilts like a stam
 lower case, Space Grotesk 600.
 
 ### Home
-- Headline: "How much of a repo is declared AI work?" then one lead sentence.
+- Headline: "Was AI used to build this repo?" then the pitch in two short sentences.
 - One large search box with a "Check repo" button, the hint line, and the example repos as mist chips.
 - Hero drawing (right of the text on desktop, a compact version on phones): the labelled branch line. `main`, a
   commit with a credit on the main branch, a squash merge with no credit, and the side branch whose blush dot is
   tagged "Found by SquashTrace". It draws itself once on load. Soft blush and mist discs drift slowly behind it and
   never sit under text.
 - How it works: 1, 2, 3 are three blush commits on one line, above three plain cards (Paste a repo / We read the
-  patterns / Get a verdict, with proof). No fake buttons or links inside the cards.
-- One line under the steps: "Accurate on X% of test repos" (when the tuned accuracy is 80% or more) and a link to About.
+  history / See if AI was used, with proof). No fake buttons or links inside the cards.
+- One line under the steps: "Patterns alone caught X% of AI-heavy test repos" and a link to About.
 
 ### Report
 1. "← New search" back link, the repo name (owner part light, name bold), "Scanned X ago", "View on GitHub",
    and the buttons "Get badge" (outlined) and "Share report" (blush).
-2. **The verdict card, the hero.** A white card: on the left a ring of 40 ticks that fill to the chance (slate,
-   accent for "Likely AI-built"; the rest mist), with the chance counting up in its middle; on the right "Merovi's
-   verdict", the verdict on a pill (blush = Likely AI-built, blush tint = Partly, mist = Likely human-built), the
-   claim "78% chance that 30% or more of this repo was built with AI", then "Why we think so": 3 to 5 reasons, each
-   with an up mark (blush disc) or down mark (mist disc), and the small "Accurate on X% of test repos" link when the
-   tuned accuracy is 80% or more. Stacks on phones. The ticks pop in one after another (transform and opacity only).
+2. **The likelihood card, the hero.** A white card: on the left a ring of 40 ticks that fill to the likelihood (blush
+   from 50%; the rest mist), with the number counting up in its middle; on the right "AI likelihood: X%" on a pill
+   (blush from 50%, else mist), then one of two things. AI use confirmed (99%): what was found ("AI use confirmed: AI
+   signatures on …"), then a "How much:" line. No signature: "No AI signature found. Patterns suggest an X% chance it was
+   built with heavy AI help.", then "What moved it": 3 to 5 reasons, each with an up mark (blush disc) or down mark (mist
+   disc). Stacks on phones. The ticks pop in one after another (transform and opacity only).
 3. **"Proof we found"**: a heading and one line, then **one** deep-slate summary card. Two readings side by side on
    desktop, stacked on phones, merged pull requests first: the big figure, the sentence "declared AI use in merged
    pull requests", then "62 of the latest 200 · 4 Nov – 3 Dec 2026", then a meter (blush up to the figure, the rest
@@ -130,7 +130,7 @@ lower case, Space Grotesk 600.
    A row shows: tool label (blush tint), what was found, a SquashTrace tag when it applies, the commit or pull
    request, the proof text as a quote, where it was found and whether it counts, the tier in words, the date, and
    "View on GitHub". Eight rows first, then "Show all N items". Blush stays rare inside the list.
-6. Patterns and Questions each open with one framing line (patterns drive the verdict; questions are prompts for a
+6. Patterns and Questions each open with one framing line (patterns drive the likelihood when no signature is found; questions are prompts for a
    conversation).
 
 ### Scanning
