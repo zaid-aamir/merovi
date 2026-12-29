@@ -6,7 +6,10 @@
  */
 import model from './estimate-model.json';
 
-/** The share of the repo the estimate is about: "30% or more was built with AI". */
+/**
+ * What "heavy AI help" means in the pattern model: 30% or more of the repo's commits or merged PRs carry
+ * AI proof (the training label). Only the no-signature number is about it: one confirmed item gives 99%.
+ */
 export const ESTIMATE_SHARE = 0.3;
 
 /**
@@ -94,8 +97,8 @@ export interface EstimateModel {
   testRepos: number;
   trainRepos: number;
   /**
-   * Cap pattern-only likelihoods at 69% when there is almost no AI on the record (see LOW_PROOF):
-   * big modern projects must not look near-certain without any proof.
+   * Cap likelihoods without any confirmed AI use at 69% (see LOW_PROOF): a repo must not look
+   * near-certain on patterns alone. Re-checked in round 3 (docs/estimate-validation.md) and kept.
    */
   lowProofCap: boolean;
   /** Held-out accuracy by kind of repo (patterns alone); no longer shown (round 2). */
@@ -117,8 +120,8 @@ export interface EstimateModel {
 export const MODEL: EstimateModel = model;
 
 /**
- * The low-proof cap (on while MODEL.lowProofCap is true): when under `share` of sampled commits
- * and of merged PRs carry AI signatures or declarations, and under `branchShare` of PRs come from
- * agent-named branches, the likelihood rests on patterns alone, so it is held at `chance` at most.
+ * The low-proof cap (on while MODEL.lowProofCap is true): with no confirmed AI use, and under
+ * `branchShare` of PRs from agent-named branches, the likelihood is held at `chance` at most.
+ * `share` is a training label only: under it, a recent repo counts as "modern-low".
  */
 export const LOW_PROOF = { share: 0.05, branchShare: 0.1, chance: 0.69 } as const;

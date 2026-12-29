@@ -94,8 +94,18 @@ describe('/badge/:owner/:repo', () => {
     expect(b.isError).toBe(true);
   });
 
-  it('shows the AI likelihood, coloured by 70% and 50%', () => {
-    expect(badgeFromReport(reportWith(1, 3, 72))).toMatchObject({ label: 'merovi', message: 'AI likelihood 72%', color: 'blueviolet' });
+  it('says "AI used (confirmed)" when a signature or declaration was found, never a percentage', () => {
+    const b = badgeFromReport(reportWith(1, 500, 99, 'confirmed'));
+    expect(b).toMatchObject({ label: 'merovi', message: 'AI used (confirmed)', color: 'blueviolet' });
+    expect(b.message).not.toMatch(/%/);
+  });
+
+  it('keeps badges from the old rule out of the new cache', () => {
+    expect(badgeCacheKey('Example-Org/Widget')).toBe('badge:v4:example-org/widget');
+  });
+
+  it('otherwise shows the AI likelihood, coloured by 70% and 50%', () => {
+    expect(badgeFromReport(reportWith(0, 3, 72))).toMatchObject({ label: 'merovi', message: 'AI likelihood 72%', color: 'blueviolet' });
     expect(badgeFromReport(reportWith(0, 10, 55))).toMatchObject({ message: 'AI likelihood 55%', color: 'blue' });
     expect(badgeFromReport(reportWith(0, 10, 12))).toMatchObject({ message: 'AI likelihood 12%', color: 'lightgrey' });
     expect(badgeFromReport(reportWith(0, 0)).message).toBe('view report');

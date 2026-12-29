@@ -14,7 +14,7 @@ async function expectNoAxeViolations(container: Element) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
-const HOME_HEADING = 'Was this repo built with AI?';
+const HOME_HEADING = 'Was AI used to build this repo?';
 
 // The shell's own header and footer, by class: a page may hold a <header> or <footer> of its own.
 const topBar = () => document.querySelector<HTMLElement>('header.topbar')!;

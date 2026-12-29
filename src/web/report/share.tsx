@@ -3,7 +3,7 @@
  * that can be copied with one click or by hand. "Get badge" in the page head opens it
  * (report-header.tsx); it sits right under the head, not in a pop-up.
  * The badge is served by the Worker (/badge/:owner/:repo, see src/worker/badge.ts) and drawn by
- * shields.io. The Worker works the number out itself; nothing here sends it a number.
+ * shields.io. The Worker works the result out itself; nothing here sends it one.
  */
 import { useRef } from 'preact/hooks';
 import { badgePath, reportPath, type RepoRef } from '../../engine/repo';
@@ -86,8 +86,9 @@ export function BadgePanel({ id, repo, origin, open }: BadgePanelProps) {
         Add a badge to your README
       </h2>
       <p class="badge__text">
-        The badge shows the AI likelihood (for example &quot;AI likelihood 72%&quot;), or &quot;view report&quot; when the
-        repo is too big to work out on the server. It always links to this report.
+        The badge says &quot;AI used (confirmed)&quot; when an AI signature or declaration was found, otherwise the AI
+        likelihood (for example &quot;AI likelihood 42%&quot;), or &quot;view report&quot; when the repo is too big to work
+        out on the server. It always links to this report.
       </p>
       <div class="badge__fields">
         <CopyField

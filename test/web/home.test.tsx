@@ -10,10 +10,10 @@ describe('HomePage', () => {
   it('has the headline, a lead sentence and one labelled repo box with its button', () => {
     render(<HomePage />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Was this repo built with AI?' }),
+      screen.getByRole('heading', { level: 1, name: 'Was AI used to build this repo?' }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByText(/Get its AI likelihood: how likely it was built with AI/)).toBeInTheDocument();
+    expect(screen.getByText(/checks whether a team.s AI disclosure matches its history/)).toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'GitHub repo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check repo' })).toBeInTheDocument();
@@ -39,8 +39,8 @@ describe('HomePage', () => {
     expect(steps).toHaveLength(3);
     const expected = [
       ['Paste a repo', "You don't need an account"],
-      ['We read the patterns', 'up to 500 commits and 200 merged pull requests'],
-      ['Get the AI likelihood, with proof', 'each linked to GitHub'],
+      ['We read the history', 'up to 500 commits and 200 merged pull requests'],
+      ['See if AI was used, with proof', 'each one linked to GitHub'],
     ] as const;
     expected.forEach(([title, fact], i) => {
       const step = steps[i]!;
@@ -55,12 +55,12 @@ describe('HomePage', () => {
   it('leads with the value, carries no caveats, and links the held-out result to the method', () => {
     render(<HomePage />);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Get its AI likelihood: how likely it was built with AI, from patterns across hundreds of');
+    expect(text).toContain("Merovi checks whether a team's AI disclosure matches its history. Proof you can click, not a guess.");
     for (const phrase of [/can.t see/i, /may be higher/i, /never change the number/i, /not proof/i]) expect(text).not.toMatch(phrase);
     expect(screen.getByRole('link', { name: 'More about how Merovi works' })).toHaveAttribute('href', '/about');
-    const caught = screen.queryByRole('link', { name: /^Caught \d+% of AI-built test repos$/ });
+    const caught = screen.queryByRole('link', { name: /^Patterns alone caught \d+% of AI-heavy test repos$/ });
     if (MODEL.heldOut) {
-      expect(caught).toHaveTextContent(`Caught ${String(Math.round(MODEL.heldOut.aiCaught * 100))}% of AI-built test repos`);
+      expect(caught).toHaveTextContent(`Patterns alone caught ${String(Math.round(MODEL.heldOut.aiCaught * 100))}% of AI-heavy test repos`);
       expect(caught).toHaveAttribute('href', '/about#estimate-accuracy');
     } else expect(caught).toBeNull();
   });
@@ -86,7 +86,7 @@ describe('HomePage', () => {
     const { container } = render(<HomePage />);
     expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN_WORDING);
     // No number is claimed about a repo before a scan: the only percentage is the held-out result.
-    const text = (document.body.textContent ?? '').replace(/Caught \d+% of AI-built test repos/, '');
+    const text = (document.body.textContent ?? '').replace(/Patterns alone caught \d+% of AI-heavy test repos/, '');
     expect(text).not.toMatch(/\d\s*%/);
     expect(container.querySelectorAll('style')).toHaveLength(0);
     // Stagger indexes are custom properties set through the DOM; nothing else may be inline.

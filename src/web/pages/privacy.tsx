@@ -114,12 +114,13 @@ export function PrivacyPage() {
 
       <h2 id="badge">README badges</h2>
       <p>
-        The optional badge is drawn by shields.io, which fetches a small file from Merovi. The badge shows the
-        report&apos;s AI likelihood (for example &quot;AI likelihood 72%&quot;), or &quot;view report&quot; when the repo
-        is too big to work out on the server.
+        The optional badge is drawn by shields.io, which fetches a small file from Merovi. The badge says
+        &quot;AI used (confirmed)&quot; when Merovi found an AI signature or declaration, otherwise the report&apos;s AI
+        likelihood (for example &quot;AI likelihood 42%&quot;), or &quot;view report&quot; when the repo is too big to
+        work out on the server.
       </p>
       <p>
-        Merovi works the likelihood out itself, from the public data it saved, and keeps the badge&apos;s text for up to
+        Merovi works the result out itself, from the public data it saved, and keeps the badge&apos;s text for up to
         24 hours. The badge contains no personal data.
       </p>
 

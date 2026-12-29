@@ -3,7 +3,7 @@
  * Google, Slack, X and others show when someone shares https://merovi.pages.dev.
  *
  * "Mist & blush" (docs/design.md): the page colour, the logo (slate tile, monoline M, blush dash),
- * the wordmark, the line "How likely was this repo built with AI?" and the main-branch line with one
+ * the wordmark, the line "Was AI used to build this repo?" and the main-branch line with one
  * blush credit dot. Colours are the palette values from src/web/styles/tokens.css; fonts are the
  * site's own (node_modules/@fontsource-variable). Uses the same installed Edge/Chrome as
  * `npm run screenshots` (MEROVI_BROWSER to pick another). Run it again after changing the logo.
@@ -69,8 +69,8 @@ p { margin: 26px 0 0; font: 400 28px/1.35 'Body', sans-serif; color: ${C.text2};
   <span class="word">merovi</span>
 </div>
 <div class="site">merovi.pages.dev</div>
-<h1>How likely was this repo built with AI?</h1>
-<p>Paste a public GitHub repo. See the reasons and every piece of proof.</p>
+<h1>Was AI used to build this repo?</h1>
+<p>Proof you can click, not a guess. Paste any public GitHub repo.</p>
 <svg class="branch" width="${String(WIDTH)}" height="80" viewBox="0 0 ${String(WIDTH)} 80"><line x1="0" y1="40" x2="${String(WIDTH)}" y2="40" stroke="${C.slate}" stroke-width="5"/>${rings}</svg>
 </div></body></html>`;
 }

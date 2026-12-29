@@ -602,14 +602,15 @@ export interface ApiError {
 
 /**
  * shields.io "endpoint" badge JSON (https://shields.io/badges/endpoint-badge), served by
- * GET /badge/:owner/:repo, e.g. {schemaVersion: 1, label: "merovi", message: "AI likelihood 72%"}.
+ * GET /badge/:owner/:repo, e.g. {schemaVersion: 1, label: "merovi", message: "AI likelihood 42%"}.
  *
- * DECISION (badge, revised in round 2): the badge shows the AI likelihood ("AI likelihood 72%").
- *  - The likelihood is computed by the Worker from a scan it fetched and cached itself, never from
+ * DECISION (badge, revised in round 3): "AI used (confirmed)" when the scan found an AI signature or
+ * declaration, else the AI likelihood ("AI likelihood 42%").
+ *  - The result is computed by the Worker from a scan it fetched and cached itself, never from
  *    anything a client sends (a browser-posted result could be faked).
  *  - CPU: analyze() runs in the Worker only on a cached scan under BADGE_CACHE.maxAnalyzeBytes
  *    (src/worker/env.ts); bigger scans get "view report". The result is cached in KV as
- *    "badge:v3:<owner/repo lowercase>" for 24 h, so the engine runs at most once a day per repo.
+ *    "badge:v4:<owner/repo lowercase>" for 24 h, so the engine runs at most once a day per repo.
  *  - No cached scan yet: the Worker starts a scan in the background and answers a short-lived
  *    "scanning…" badge. Errors give an `isError` badge.
  *  - The badge links to the live Merovi report, which is the proof.
@@ -629,8 +630,8 @@ export interface ShieldsEndpointBadge {
 
 /**
  * Two kinds of result, kept apart:
- *  - `estimate` (the headline of the page): the AI likelihood (internally: the calibrated chance that
- *    30%+ of the repo was built with AI) and its top reasons, from patterns plus proof (see ./estimate).
+ *  - `estimate` (the headline of the page): the AI likelihood. 99% when any AI use is confirmed; else the
+ *    calibrated chance of heavy AI help, from patterns, with its top reasons (see ./estimate).
  *  - The declared-AI headlines (proof): count only tier A/B items in `evidence`, through each
  *    item's `counts` field. Config files, tier C agents and patterns never change these %.
  *  - There is no per-person result field. Do not add one.
@@ -778,8 +779,8 @@ export type EvidenceKind =
   | 'declaration'
   /**
    * Tier B, weaker: a disclosure that AI helped, without saying how much: a ticked box ("- [x] If AI tools
-   * were used, I have disclosed which ones") or an "Assisted-by: Claude" line, with nothing saying the AI wrote the code. Declared AI use, shown with its link, but it does not
-   * count toward the 30%-declared rule (it covers anything from "helped investigate" to "wrote it all").
+   * were used, I have disclosed which ones") or an "Assisted-by: Claude" line, with nothing saying the AI wrote the code. It confirms AI use like any declaration, but not how much:
+   * the training labels leave it out (it covers anything from "helped investigate" to "wrote it all").
    */
   | 'disclosure'
   /** Tier C: org-internal agent we cannot verify. */

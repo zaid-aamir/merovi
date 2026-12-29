@@ -1,10 +1,12 @@
 /**
- * The likelihood card: the hero of the report. ONE number, the AI likelihood ("AI likelihood: 72%",
- * the calibrated chance this repo was built with substantial AI help), a ring of ticks that fills
- * to it, then "What moved it": the 3-5 signals that moved it most, each marked up (towards AI) or
- * down (towards human work). The proof follows under the card ("Proof we found"). No verdict
- * words and no "X% of the code is AI" figure. The estimate is computed by the engine
- * (src/engine/estimate.ts); this only draws it.
+ * The likelihood card: the hero of the report. ONE number, the AI likelihood, and a ring of ticks
+ * that fills to it. Then one of two things:
+ *  - AI use is confirmed (99%): what was found, and on its own line how much of the history carries it,
+ *    so 99% does not read as "99% of the code is AI".
+ *  - No signature: what the number means then, and "What moved it": the 3-5 signals that moved it
+ *    most, each marked up (towards AI) or down (towards human work).
+ * The proof follows under the card ("Proof we found"). No verdict words and no "X% of the code is
+ * AI" figure. The estimate is computed by the engine (src/engine/estimate.ts); this only draws it.
  *
  * Motion: the card rises, the ring's ticks pop in one after another (transform and opacity
  * only), the number counts up and the reasons follow. Reduced motion shows the final state.
@@ -20,14 +22,19 @@ export const RING_TICKS = 40;
 /** Where the About page explains how the likelihood is measured. */
 export const ACCURACY_HREF = '/about#estimate-accuracy';
 
-/** At or above this the ring turns blush (the site's 50% point: "likely built with AI help"). */
+/** At or above this the ring turns blush (the site's 50% point). */
 export const RING_ACCENT_AT = 50;
 
-/** One plain line under the number: what the likelihood is about, or that the proof settles it. */
+/** One plain line under the number: what was found, or what the number means when nothing was. */
 export function claimLine(estimate: Estimate): string {
-  return estimate.basis === 'declared'
-    ? 'Declared AI use on the record settles it: most of the recent work says it was made with AI.'
-    : 'How likely it is that this repo was built with substantial help from AI, from patterns in its commits and pull requests and the proof below.';
+  if (estimate.basis === 'confirmed') return estimate.confirmed?.headline ?? 'AI use confirmed.';
+  return `No AI signature found. Patterns suggest ${percentPhrase(estimate.percent)} chance it was built with heavy AI help.`;
+}
+
+/** "a 72%", "an 8%", "an 11%", "an 18%", "an 80%". */
+function percentPhrase(percent: number): string {
+  const an = percent === 11 || percent === 18 || String(percent).startsWith('8');
+  return `${an ? 'an' : 'a'} ${String(percent)}%`;
 }
 
 export interface LikelihoodCardProps {
@@ -43,6 +50,7 @@ export interface LikelihoodCardProps {
 export function LikelihoodCard({ estimate, depth = null, depthStopped = null, children }: LikelihoodCardProps) {
   const on = Math.round((estimate.percent / 100) * RING_TICKS);
   const thin = estimate.thin ?? null; // absent in reports made before round 2
+  const howMuch = estimate.confirmed?.howMuch;
   return (
     <section class={`likelihood${estimate.percent >= RING_ACCENT_AT ? ' likelihood--high' : ''} rise`} aria-labelledby="likelihood-title">
       <div class="likelihood__dial" aria-hidden="true">
@@ -67,16 +75,22 @@ export function LikelihoodCard({ estimate, depth = null, depthStopped = null, ch
       </div>
 
       <div class="likelihood__body">
-        <p class="likelihood__eyebrow">Merovi&apos;s estimate</p>
+        <p class="likelihood__eyebrow">{estimate.basis === 'confirmed' ? 'Proof found' : <>Merovi&apos;s estimate</>}</p>
         <h2 id="likelihood-title" class="likelihood__title">
           AI likelihood: <span class="nums">{estimate.percent}%</span>
         </h2>
         <p class="likelihood__claim">{claimLine(estimate)}</p>
+        {howMuch && (
+          <p class="likelihood__claim nums">
+            <strong>How much:</strong> {howMuch} The {estimate.percent}% is about whether AI was used, not how much of the
+            code it wrote.
+          </p>
+        )}
         {thin && <p class="likelihood__thin">{thin}</p>}
         {depth && <p class="likelihood__depth nums">{depth}</p>}
         {depthStopped && <p class="likelihood__depth">{depthStopped}</p>}
 
-        {estimate.reasons.length > 0 && (
+        {estimate.basis === 'patterns' && estimate.reasons.length > 0 && (
           <>
             <h3 class="likelihood__why">What moved it</h3>
             <ul class="likelihood__reasons">
