@@ -113,18 +113,18 @@ docs/            idea, plan, owner setup guide, design.md (the look: read before
   part 1, code 2). Under 1,500 GraphQL points left on the token: `token_low`, the report keeps the standard scan
   and says so in one line.
 
+- Learning from real scans (round 2): after a NEW scan (cache miss) the browser posts an anonymous summary
+  (`src/engine/record.ts`: counts, signals, likelihood; no messages, names, emails or visitor data) to `/api/record`;
+  "Is this right?" posts `/api/feedback`. Stored in D1 (binding `RECORDS`, optional: without it nothing is stored),
+  one row per repo + HEAD, only for scans this server made fresh; stops near 400 MB. Export:
+  `npx tsx scripts/records-export.ts` (the owner runs it; needs `wrangler login`).
+
 ## Timeline and event dates (`src/engine/timeline.ts`, `src/web/report/event-window.ts`)
 - Every commit and PR with confirmed AI use gets an "AI (confirmed)" mark: tool, model, author, date, link. The author
   (GitHub login, else the commit's name, never an email) is allowed ONLY there: never in patterns, questions or records.
 - "Event dates" (for judges): `?from=2026-03-01T09:00&to=2026-03-02T18:00&tz=Europe/Paris`. A view only: it never changes the
   likelihood and is never put in a record. Without `tz` the times are read in the viewer's zone. Say "At least N" when
   older history was not read. A PR and its own marked commit count once.
-
-- Learning from real scans (round 2): after a NEW scan (cache miss) the browser posts an anonymous summary
-  (`src/engine/record.ts`: counts, signals, likelihood; no messages, names, emails or visitor data) to `/api/record`;
-  "Is this right?" posts `/api/feedback`. Stored in D1 (binding `RECORDS`, optional: without it nothing is stored),
-  one row per repo + HEAD, only for scans this server made fresh; stops near 400 MB. Export:
-  `npx tsx scripts/records-export.ts` (the owner runs it; needs `wrangler login`).
 
 ## Wording rules for the UI (product-critical)
 - ONE number is the headline: "AI likelihood: X%". Then "Proof we found" with GitHub links.

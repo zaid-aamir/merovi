@@ -220,10 +220,10 @@ function main(): void {
   const rows = loadRows();
   const train = rows.filter((x) => x.r.split === 'train');
   const test = rows.filter((x) => x.r.split === 'test');
-  const shipped = FEATURE_IDS.filter((id) => (MODEL.features[id]?.weight ?? 0) !== 0) as string[];
+  const shipped = FEATURE_IDS.filter((id) => (MODEL.features[id]?.weight ?? 0) !== 0);
   const sets: Record<string, string[]> = {
     shipped,
-    all: FEATURE_IDS.filter((id) => !id.startsWith('code')) as string[],
+    all: FEATURE_IDS.filter((id) => !id.startsWith('code')),
     text: ['aiShare', 'textCommits', 'textPrs', 'cOver85', 'pP75'],
   };
   const tried: Array<{ cfg: Config; scores: Map<Row, number>; scale: Scale; r: Result }> = [];

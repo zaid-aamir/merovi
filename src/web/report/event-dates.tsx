@@ -8,7 +8,7 @@
  * A native <details> with a plain form, like "Scan settings". The dates take effect on "Apply
  * dates", not on every key: a half-typed year is a real date to the browser.
  */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { Report } from '../../engine/types';
 import { Icon } from '../ui/icons';
 import type { ShownEvent } from './confirmed-marks';
@@ -68,8 +68,8 @@ export function useEventDates(report: Report): EventDatesState {
   const ok = resolved.status === 'ok';
 
   // A link that names no time zone was read in the viewer's: say so in the address, so the next
-  // person who gets this link sees the same moments.
-  useEffect(() => {
+  // person who gets this link sees the same moments. Before paint, so it cannot be copied without it.
+  useLayoutEffect(() => {
     if (ok && query.tz === null) remember({ ...query, tz: zone });
   }, [ok, query, zone]);
 
@@ -158,14 +158,12 @@ export function EventDates({ report, event }: { report: Report; event: EventDate
           <p id="event-zone" class="scan-settings__note">
             Times are in your time zone, {zoneName(zone)}. You can fill in just one of them.
           </p>
-          <div role="alert">
-            {error && (
-              <p id="event-error" class="form-error">
-                <Icon name="alert" size={16} />
-                <span>{error.message}</span>
-              </p>
-            )}
-          </div>
+          {error && (
+            <p id="event-error" class="form-error" role="alert">
+              <Icon name="alert" size={16} />
+              <span>{error.message}</span>
+            </p>
+          )}
           <div class="event__actions">
             <button type="submit" class="btn btn--small">
               Apply dates
@@ -191,7 +189,7 @@ export function EventDates({ report, event }: { report: Report; event: EventDate
       <div class={shown ? 'note event__result' : undefined}>
         {/* Always in the page, so a screen reader hears the line when it appears or changes. */}
         <p class="event__summary" role="status">
-          {summary}
+          {summary === '' ? null : summary}
         </p>
         {shown && resolved.status === 'ok' && (
           <>
