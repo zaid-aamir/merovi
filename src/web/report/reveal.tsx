@@ -21,10 +21,13 @@ export function isReportTabId(id: string): id is ReportTabId {
 /** Element id of the note that explains SquashTrace (in the Evidence tab, when there is any). */
 export const SQUASHTRACE_HELP_ID = 'squashtrace-help';
 
+/** Element id of the timeline's heading (in the Patterns tab): the event dates link to it. */
+export const TIMELINE_ID = 'timeline';
+
 /**
  * Which tab holds the element with this id:
  *   "ev-<id>"   evidence and config files -> 'evidence'; unverified (tier C) items -> 'patterns'
- *   "pat-<id>"  -> 'patterns'
+ *   "pat-<id>"  -> 'patterns', and so is "timeline"
  * Anything else -> null.
  */
 export function tabForElementId(elementId: string, report: Report): ReportTabId | null {
@@ -34,7 +37,7 @@ export function tabForElementId(elementId: string, report: Report): ReportTabId 
     if (report.unverified.some((e) => e.id === id)) return 'patterns';
     return null;
   }
-  if (elementId.startsWith('pat-')) return 'patterns';
+  if (elementId.startsWith('pat-') || elementId === TIMELINE_ID) return 'patterns';
   return null;
 }
 

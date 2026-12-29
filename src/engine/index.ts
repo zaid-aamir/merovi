@@ -26,3 +26,4 @@ export * from './record';
 export * from './leads';
 export * from './housekeeping';
 export * from './timeline';
+export * from './confirmed';

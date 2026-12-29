@@ -313,6 +313,7 @@ export function analyze(scan: ScanData, options: AnalyzeOptions = {}): Report {
     estimate: windowEstimate(scan, { headline: headlines, repoEvidence, unverified: unverifiedItems, patterns, evidence }, options.textModel ?? null),
     leads,
     timeline: buildTimeline(scan, evidence, leads, cp),
+    commitDates: commits.map((c) => c.committedDate),
     evidence,
     repoEvidence,
     unverified: unverifiedItems,
