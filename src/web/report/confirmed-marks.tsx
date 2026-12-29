@@ -63,6 +63,9 @@ export interface ConfirmedListProps {
 export function ConfirmedList({ marks, event, picked, onShowAll }: ConfirmedListProps) {
   const [rows, setRows] = useState(FIRST_ROWS);
   const title = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  /** Index of the first row "Show more" adds: the keyboard goes on from there. */
+  const firstNew = useRef(0);
   const pick = picked?.n ?? 0;
   // A bar was picked on the chart: go to its marks.
   useLayoutEffect(() => {
@@ -70,6 +73,11 @@ export function ConfirmedList({ marks, event, picked, onShowAll }: ConfirmedList
     setRows(FIRST_ROWS);
     title.current?.focus();
   }, [pick]);
+  useLayoutEffect(() => {
+    if (firstNew.current === 0) return;
+    list.current?.children[firstNew.current]?.querySelector('a')?.focus();
+    firstNew.current = 0;
+  }, [rows]);
 
   const all = picked ? picked.marks : marks;
   if (all.length === 0) return null;
@@ -81,7 +89,7 @@ export function ConfirmedList({ marks, event, picked, onShowAll }: ConfirmedList
         {CONFIRMED_LABEL}: {formatNumber(all.length)} {all.length === 1 ? 'mark' : 'marks'}
         {picked ? `, ${picked.label}` : ''}
       </h4>
-      <ul class="confirmed__list">
+      <ul class="confirmed__list" ref={list}>
         {shown.map((m) => (
           <li key={m.url} class="confirmed__item">
             <span class="chart-mark__dot chart-mark--proof" aria-hidden="true" />
@@ -100,12 +108,27 @@ export function ConfirmedList({ marks, event, picked, onShowAll }: ConfirmedList
       {(left > 0 || picked) && (
         <div class="confirmed__more">
           {left > 0 && (
-            <button type="button" class="btn btn--quiet btn--small" onClick={() => setRows((r) => r + MORE_ROWS)}>
+            <button
+              type="button"
+              class="btn btn--quiet btn--small"
+              onClick={() => {
+                firstNew.current = shown.length;
+                setRows((r) => r + MORE_ROWS);
+              }}
+            >
               Show {formatNumber(Math.min(left, MORE_ROWS))} more
             </button>
           )}
           {picked && (
-            <button type="button" class="btn btn--quiet btn--small" onClick={onShowAll}>
+            <button
+              type="button"
+              class="btn btn--quiet btn--small"
+              onClick={() => {
+                // This button goes away: keep the keyboard at the list.
+                title.current?.focus();
+                onShowAll();
+              }}
+            >
               Show the marks of every date
             </button>
           )}

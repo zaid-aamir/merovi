@@ -77,6 +77,8 @@ describe('AI (confirmed) marks', () => {
     expect(within(picked).getByRole('heading', { level: 4 })).toHaveFocus();
     fireEvent.click(within(picked).getByRole('button', { name: 'Show 100 more' }));
     expect(within(picked).getAllByRole('listitem')).toHaveLength(105);
+    // The keyboard goes on at the first new row.
+    expect(within(picked).getAllByRole('link')[5]).toHaveFocus();
     fireEvent.click(within(picked).getByRole('button', { name: 'Show the marks of every date' }));
     expect(screen.getByRole('region', { name: 'AI (confirmed): 301 marks' })).toBeInTheDocument();
   });

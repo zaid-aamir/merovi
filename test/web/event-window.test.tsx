@@ -3,6 +3,7 @@
  * are a view only: they never change the AI likelihood and are never sent anywhere.
  */
 import { fireEvent, screen, within } from '@testing-library/preact';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineMarker } from '../../src/engine/timeline';
 import type { Report } from '../../src/engine/types';
@@ -295,6 +296,15 @@ describe('ReportPage: event dates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Share report' }));
     await screen.findByText('Link copied');
     expect(writeText).toHaveBeenCalledWith(`https://merovi.example/example-org/widget${SET}`);
+  });
+
+  it('have no accessibility problems, with dates set and with an error', async () => {
+    for (const search of [SET, '?from=nope']) {
+      const { container, unmount } = await open(search);
+      const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+      expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+      unmount();
+    }
   });
 
   it('are in the timeline tab too, next to the marks', async () => {

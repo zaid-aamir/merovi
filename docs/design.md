@@ -18,6 +18,8 @@ The drawing language (use it the same way everywhere, never add a second motif):
 | Solid slate dot on the line | A commit on the main branch with a declared AI credit. |
 | Hollow ring on the line + dashed side branch to a **blush** dot | A SquashTrace find: the squash commit on main has no credit; the credit was recovered from the pull request. |
 | Dashed slate line or outline | Not on the record, or not known: the unmeasured part of a meter, scan steps not done yet, a repo Merovi cannot see. |
+| Blush dot under the timeline | "AI (confirmed)": a commit or pull request with an AI signature or a declaration. A bigger dot stands for several. |
+| Slate wash between two solid slate lines | The event dates a judge set, on the timeline. |
 | Blush | "A credit was found" (credit dots, meter fill, step numbers, key chips). Never a background wash. |
 
 ## Colours (the owner's palette, exact, in `src/web/styles/tokens.css` only)
@@ -113,6 +115,8 @@ lower case, Space Grotesk 600.
 ### Report
 1. "← New search" back link, the repo name (owner part light, name bold), "Scanned X ago", "View on GitHub",
    and the buttons "Get badge" (outlined) and "Share report" (blush).
+   Under it, two small pills that open a panel: "Scan settings" and "Event dates" (for judges; a view only). When event
+   dates are set, a mist note says in one line what falls before, during and after the event.
 2. **The verdict card, the hero.** A white card: on the left a ring of 40 ticks that fill to the chance (slate,
    accent for "Likely AI-built"; the rest mist), with the chance counting up in its middle; on the right "Merovi's
    verdict", the verdict on a pill (blush = Likely AI-built, blush tint = Partly, mist = Likely human-built), the
@@ -130,7 +134,9 @@ lower case, Space Grotesk 600.
    A row shows: tool label (blush tint), what was found, a SquashTrace tag when it applies, the commit or pull
    request, the proof text as a quote, where it was found and whether it counts, the tier in words, the date, and
    "View on GitHub". Eight rows first, then "Show all N items". Blush stays rare inside the list.
-6. Patterns and Questions each open with one framing line (patterns drive the verdict; questions are prompts for a
+6. Patterns holds the timeline: bars, markers under them, a legend, the line about unmarked commits, then the
+   "AI (confirmed)" list (tool, model, author, date, link; five rows first).
+   Patterns and Questions each open with one framing line (patterns drive the verdict; questions are prompts for a
    conversation).
 
 ### Scanning
