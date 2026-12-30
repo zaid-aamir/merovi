@@ -22,7 +22,7 @@ Add a badge to your README (replace `owner/repo`):
 It shows `merovi · AI used (confirmed)` when an AI signature or declaration was found, otherwise the likelihood, for
 example `merovi · AI likelihood 42%`, and links to the full report.
 
-Work in progress. Start with `CLAUDE.md`, `docs/idea.md` and `docs/plan.md`.
+Work in progress. Start with `CLAUDE.md`.
 
 ```sh
 npm ci

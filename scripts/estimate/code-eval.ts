@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   }
   console.log(`  (authors with >= ${String(AUTHOR_MIN)} sampled diffs: ${String(train.filter((r) => (extras.get(r.name.toLowerCase())?.authors ?? 0) > 0).length)} training repos have one or more)`);
 
-  // The site's config (docs/accuracy-progress.md step 1.3), with and without code signals.
+  // The site's config, with and without code signals.
   const compact = ['aiShare', 'textCommits', 'textPrs', 'cOver85', 'pP75', 'quickSuccession', 'bodyShare', 'bulletBodies', 'agentWords', 'prTemplate', 'shiftPace'];
   const chg = STRUCT_IDS.map((id) => `chg_${id}`);
   const lvl = STRUCT_IDS.map((id) => `lvl_${id}`);

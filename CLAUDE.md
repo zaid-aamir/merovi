@@ -3,7 +3,7 @@
 ## What this is
 Merovi is a website for hackathon and competition judges and hobbyists. Their question: "Was AI used to build this
 repo, and where?" Paste a public GitHub repo link, get its AI likelihood and every piece of proof linked to GitHub
-(commit, PR, file). Pitch: "Checks whether a team's AI disclosure matches its history. Proof you can click, not a guess." Read `docs/idea.md` (the product one-pager) and `docs/plan.md` (the build plan) before big changes.
+(commit, PR, file). Pitch: "Checks whether a team's AI disclosure matches its history. Proof you can click, not a guess."
 
 **The core rule (round 3): never mislead.** One AI signature or declaration means AI was used; no signature means
 "no evidence", never "human-made".
@@ -57,7 +57,7 @@ src/web/         Preact pages: home, report (/owner/repo), about, privacy
 test/fixtures/   saved GitHub responses + detector cases (no network in unit tests)
 scripts/         validation runs (pre-2021 repos, known-AI repos)
 reference/       research prototype (Python) and the SquashTrace report — read-only
-docs/            idea, plan, owner setup guide, design.md (the look: read before any visual change), screenshots/
+docs/            owner setup guide, design.md (the look: read before any visual change), screenshots/
 ```
 
 ## Detection (port of `reference/detectors.py`; its tests in `reference/test_detectors.py` must all pass)
@@ -212,6 +212,6 @@ docs/            idea, plan, owner setup guide, design.md (the look: read before
   `src/web/index.html`; `robots.txt`, `sitemap.xml` in `src/web/public/`). Report and not-found pages get
   `<meta name="robots" content="noindex">` (`updateSearchTags` in `src/web/app.tsx`).
 - The only third-party script allowed is Cloudflare's Web Analytics beacon, injected by Cloudflare on deploy (never in our code); the CSP must keep allowing it.
-- Don't add ads, more analytics (page views only: no custom events), accounts/login, or private-repo support yet (see "Not Doing" in `docs/idea.md`).
+- Don't add ads, more analytics (page views only: no custom events), accounts/login, or private-repo support yet.
 - Anything only the owner can do (accounts, token, `wrangler login`, domain, AdSense) goes in
   `docs/OWNER-SETUP.md` as numbered, plain-language steps — don't block on it.
