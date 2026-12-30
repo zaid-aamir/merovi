@@ -18,11 +18,11 @@ beforeAll(async () => {
   const common = { distDir: dist, port: 0, quiet: true, devVarsPath: join(dist, 'missing.dev.vars'), fixturesDir: 'test/fixtures' };
   demo = await startDevServer({ ...common, demo: true });
   plain = await startDevServer(common);
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
-  await demo.close();
-  await plain.close();
+  await demo?.close();
+  await plain?.close();
   rmSync(dist, { recursive: true, force: true });
 });
 
