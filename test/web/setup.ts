@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, configure } from '@testing-library/preact';
+import { act, cleanup, configure } from '@testing-library/preact';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 // Reports load their engine on demand, which can take over the default 1 s when every test file runs at once.
@@ -17,8 +17,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  // Preact runs effect clean-ups (they clear timers and listeners) a moment after unmount. act() runs them
+  // now, so none is left for after the last test, when the page is gone.
+  await act(() => cleanup());
   vi.unstubAllGlobals();
   history.replaceState(null, '', '/');
 });
