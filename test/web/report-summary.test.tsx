@@ -6,7 +6,7 @@
  * links and "reveal" are in report-tabs.test.tsx; loading and errors are in
  * report-states.test.tsx.
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Headline } from '../../src/engine/types';
@@ -36,7 +36,10 @@ function stubClipboard(writeText: (text: string) => Promise<void>): void {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 }
 
-afterEach(() => {
+afterEach(async () => {
+  // Preact runs effect clean-ups (they clear pending timers) a moment after unmount. act() runs them
+  // now, so none is left for after the last test, when the page is gone.
+  await act(() => cleanup());
   vi.restoreAllMocks();
   delete (navigator as { clipboard?: unknown }).clipboard;
 });

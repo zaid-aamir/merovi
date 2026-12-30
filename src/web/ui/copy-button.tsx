@@ -35,20 +35,20 @@ type CopyState = 'idle' | 'copied' | 'failed';
 
 export function CopyButton({ value, label, copiedLabel = 'Copied!', announce, class: extraClass, onCopyFail }: CopyButtonProps) {
   const [state, setState] = useState<CopyState>('idle');
-  // (window.setTimeout: a number in every setup, also where Node's timer types are loaded.)
-  const timer = useRef<number | undefined>(undefined);
+  // (globalThis, not window: Preact runs the clean-up below a moment after unmount, when a test's page may be gone.)
+  const timer = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>(undefined);
   const alive = useRef(true);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
-      window.clearTimeout(timer.current);
+      globalThis.clearTimeout(timer.current);
     };
   }, []);
 
   const copy = async () => {
-    window.clearTimeout(timer.current);
+    globalThis.clearTimeout(timer.current);
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -59,7 +59,7 @@ export function CopyButton({ value, label, copiedLabel = 'Copied!', announce, cl
     }
     if (!alive.current) return;
     setState('copied');
-    timer.current = window.setTimeout(() => setState('idle'), COPIED_HOLD_MS);
+    timer.current = globalThis.setTimeout(() => setState('idle'), COPIED_HOLD_MS);
   };
 
   const status = state === 'copied' ? (announce ?? copiedLabel) : state === 'failed' ? COPY_FAILED_MESSAGE : '';
